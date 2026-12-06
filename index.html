@@ -132,6 +132,12 @@ textarea{width:100%;min-height:120px;font-size:13px;overflow-wrap:anywhere}
 .bt:hover{background:var(--n3)}.bt:active{transform:scale(.98)}
 .bt.big{grid-row:span 2;background:var(--m);color:var(--n)}.bt.big:hover{background:#e0f2e0}.bt.big small{color:#3d5a52}
 .bt canvas{image-rendering:pixelated;height:56px;width:auto;max-width:100%;border-radius:12px;display:block}.bt.big canvas{height:auto;width:100%}
+.bt.wide{grid-column:1/-1;flex-direction:row;justify-content:flex-start;align-items:center;gap:16px;min-height:0}.bt.wide canvas{height:44px}
+.pl{display:grid;gap:20px}.pl section{display:grid;gap:8px}.pl h3{font-size:15px;color:var(--m2);font-weight:600;display:flex;gap:8px;align-items:center}
+.pc{display:flex;align-items:center;gap:12px;background:var(--n2);border-radius:16px;padding:10px 12px 10px 10px}
+.pc canvas{width:44px;height:44px;image-rendering:pixelated;object-fit:contain;flex:none}
+.pc .pt{flex:1;min-width:0}.pc .pt b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:16px}
+.pc .pm{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:14px;color:var(--m2)}.pc .b{flex:none;border-radius:999px;padding:8px 18px}
 .bt b{display:block;font-size:17px}.bt small{display:block;margin-top:2px;font-size:13px;color:var(--m2)}
 .mi{display:flex;justify-content:space-between;align-items:center;text-align:left;width:100%;min-height:52px;padding:10px 16px;border:0;border-radius:14px;background:var(--n2);cursor:pointer;font-size:16px;color:var(--m)}
 .mi:hover{background:var(--n3)}
@@ -214,7 +220,7 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
     </div>
   </header>
   <canvas id="ec" aria-label="Pixel canvas. One finger draws, two fingers pan and pinch to zoom."></canvas>
-  <canvas id="ev" aria-label="3D voxel view. One finger builds, two fingers turn and zoom."></canvas>
+  <canvas id="ev" aria-label="3D voxel view. Tap to build, drag to turn, two fingers slide and zoom."></canvas>
   <p class="einfo" id="eInfo"></p><p class="eflash" id="eFlash" aria-live="polite"></p>
   <div class="tray" id="trayPen">
     <span class="val" id="penVal">1px</span><input type="range" id="penSize" min="1" max="8" value="1" aria-label="Brush size">
@@ -247,8 +253,13 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
     <button class="bt big" data-act="hatch"><canvas id="artHatch" aria-hidden="true"></canvas><span><b>New habitling</b><small>Hatch an egg for a new habit</small></span></button>
     <button class="bt" data-act="editMode"><canvas id="artHouse" aria-hidden="true"></canvas><span><b>Decorate</b><small>Furniture, floors, walls, doors and levels</small></span></button>
     <button class="bt" data-act="collection"><canvas id="artColl" aria-hidden="true"></canvas><span><b>Collection</b><small>Looks, furniture, textures</small></span></button>
+    <button class="bt wide" data-act="planner"><canvas id="artPlan" aria-hidden="true"></canvas><span><b>Planner</b><small>Who to feed next</small></span></button>
   </div></div>
   <div class="bb"><button class="x" data-act="close" aria-label="Close">✕</button><div class="act"><button class="x" data-act="loadGame" aria-label="Load game from a file" title="Load game" data-ico="upload"></button><button class="x" data-act="saveGame" aria-label="Save game to a file" title="Save game" data-ico="download"></button><input type="file" id="loadFile" accept=".json,application/json" hidden><button class="x" data-act="howOpen" aria-label="How habitlings work" title="How habitlings work" data-ico="help"></button><button class="x" data-act="confOpen" aria-label="Settings" title="Settings" data-ico="cog"></button></div></div>
+</div></div>
+<div class="ov" id="ovP"><div class="sh wb" role="dialog" aria-modal="true" aria-labelledby="pT">
+  <div class="body"><h2 id="pT">Planner</h2><div id="pBody" class="pl"></div></div>
+  <div class="bb"><button class="x" data-act="close" aria-label="Close">✕</button></div>
 </div></div>
 <div class="ov" id="ovB"><div class="sh wb" role="dialog" aria-modal="true" aria-labelledby="bT">
   <div class="body"><h2 id="bT">Floor block</h2><div id="bBody" style="display:grid;gap:14px"></div></div>
@@ -275,7 +286,7 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
       <li>A new habitling arrives as an egg and hatches into a Kid after 30 seconds. To grow (Kid → Teen → Adult) it needs a streak of fed periods: 7 days, 4 weeks or 3 months in a row.</li>
       <li>Miss a period and the streak breaks: it stops growing and drops back one stage (a Kid stays a Kid).</li>
       <li>Each real day is one year of age. Habitlings sleep from 21:00 to 7:00.</li>
-      <li>Drag the room to turn it and pinch to zoom. Double-tap the floor and they all come running.</li>
+      <li>Drag the room to turn it, move two fingers to slide it and pinch to zoom (with a mouse: right-drag slides, the wheel zooms). To keep a view, use Position camera in Settings. Double-tap the floor and they all come running.</li>
       <li>Decorate has two views, picked at the top. <b>Furniture</b>: drag furniture to move it. To redraw something, open it from your Collection. <b>Building</b>: floors, walls, windows, doors, stairs and floor blocks; furniture fades out. Tap the wall or floor to redraw its texture, tap a block to change its size and pattern.</li><li>Use the turn button to rotate the piece you last moved, drop it on the bar at the bottom to put it back in your collection, and use + to add more. Doors snap to a wall and cut an opening. Floor blocks stack on each other or attach to a wall at height; add stairs so habitlings can climb up. The reset button puts back the starter house.</li>
     </ul></div></div>
   <div class="bb"><button class="x" data-act="close" aria-label="Close">✕</button></div>
@@ -367,7 +378,10 @@ let STYLE='mono16',prefUpd=0,EDIT=false;
 /* settings: sound effects, habitling size (1× is the smallest) */
 const CONF={sfx:true,scale:1,cam:null};
 const sanConf=o=>({sfx:o&&o.sfx!==undefined?!!o.sfx:true,scale:clamp(+(o&&o.scale)||1,1,3),cam:sanCam(o&&o.cam)});
-function sanCam(c){if(!c||typeof c!=='object')return null;const n=(v,d)=>Number.isFinite(+v)?+v:d;return{az:n(c.az,-.785),el:clamp(n(c.el,.5),.15,1.45),zoom:clamp(n(c.zoom,1.75),.6,3.5),px:clamp(n(c.px,13.25),-24,24),pz:clamp(n(c.pz,-13.25),-24,24)}}
+/* camera: turn (az), tilt (el), zoom, and a slide across the screen (sx right, sy up, in room units). Older saves slid along the floor (px, pz); those are turned into a screen slide. */
+function sanCam(c){if(!c||typeof c!=='object')return null;const n=(v,d)=>Number.isFinite(+v)?+v:d,az=n(c.az,-.785),el=clamp(n(c.el,.5),.15,1.45);let sx=n(c.sx,0),sy=n(c.sy,9);
+  if(c.sx==null&&(c.px!=null||c.pz!=null)){const px=n(c.px,0),pz=n(c.pz,0);sx=px*Math.cos(az)-pz*Math.sin(az);sy=(-px*Math.sin(az)-pz*Math.cos(az))*Math.sin(el)}
+  return{az,el,zoom:clamp(n(c.zoom,1.75),.6,3.5),sx:clamp(sx,-30,30),sy:clamp(sy,-30,30)}}
 try{const j=JSON.parse(localStorage.getItem('habitlings.prefs')||'null');if(j){Object.assign(CONF,sanConf(j));prefUpd=+j.upd||0}}catch(e){}
 
 const RES=()=>STYLES[STYLE].res;
@@ -818,13 +832,12 @@ const THREE_URL='https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.m
 let THREE=null;const T3=import(THREE_URL).then(m=>(THREE=m)).catch(()=>null);
 const hc=$('#house'),stage=$('#stage'),PXU=VP;
 const DEC=()=>S.decor[STYLE];
-/* the camera. CAMM: the Position camera tool is open. Outside it and Decorate, the camera stays where you saved it. */
-const CAM_DEF={az:-.785,el:.5,zoom:1.75,px:13.25,pz:-13.25},CAM={...CAM_DEF};let CAMM=false;
+/* the camera. You can turn, slide and zoom the room any time; the Position camera tool (CAMM) saves the view the game opens with. */
+const CAM_DEF={az:-.785,el:.5,zoom:1.75,sx:0,sy:9},CAM={...CAM_DEF};let CAMM=false;
 function camLoad(){Object.assign(CAM,CAM_DEF,CONF.cam||{})}camLoad();
-const camFree=()=>EDIT||CAMM;
 /* move what the camera looks at so the room follows the finger (dx, dy in screen pixels) */
-function camPan(dx,dy){const w=stage.clientWidth||1,h=stage.clientHeight||1,a=w/h,S0=25/CAM.zoom,hh=a>=1?S0:S0/a,k=2*hh/h,ca=Math.cos(CAM.az),sa=Math.sin(CAM.az),f=k/Math.max(.3,Math.sin(CAM.el));
-  CAM.px=clamp(CAM.px-ca*dx*k-sa*dy*f,-24,24);CAM.pz=clamp(CAM.pz+sa*dx*k-ca*dy*f,-24,24)}
+function camPan(dx,dy){const w=stage.clientWidth||1,h=stage.clientHeight||1,a=w/h,S0=25/CAM.zoom,hh=a>=1?S0:S0/a,k=2*hh/h;
+  CAM.sx=clamp(CAM.sx-dx*k,-30,30);CAM.sy=clamp(CAM.sy+dy*k,-30,30)}
 const WALL_ROT=[0,3,2,1],WALL_N=[[0,0,1],[-1,0,0],[0,0,-1],[1,0,0]],wallLen=k=>k%2?ROOM.D:ROOM.W;
 /* HMODE: which pieces Decorate works on, 'furniture' or 'build' */
 let R3=null,SC=3,decorV=0,HMODE='furniture';
@@ -989,8 +1002,9 @@ function syncRoom(){const d=DEC();
   buildWalls();
   for(const it of d.items)itemObj(it);for(const l of d.levels||[])levelObj(l)}
 function placeCam(){const c=R3.cam,w=stage.clientWidth||1,h=stage.clientHeight||1,a=w/h,S0=25/CAM.zoom;
-  const hw=a>=1?S0*a:S0,hh=a>=1?S0:S0/a;c.left=-hw;c.right=hw;c.top=hh;c.bottom=-hh;c.updateProjectionMatrix();
-  const tx=ROOM.W/2+CAM.px,ty=10,tz=ROOM.D/2+CAM.pz,dd=140;c.position.set(tx+dd*Math.cos(CAM.el)*Math.sin(CAM.az),ty+dd*Math.sin(CAM.el),tz+dd*Math.cos(CAM.el)*Math.cos(CAM.az));c.lookAt(tx,ty,tz)}
+  const hw=a>=1?S0*a:S0,hh=a>=1?S0:S0/a;c.left=-hw+CAM.sx;c.right=hw+CAM.sx;c.top=hh+CAM.sy;c.bottom=-hh+CAM.sy;c.updateProjectionMatrix();
+  /* always aimed at the room's centre, so turning spins the room around its middle; the slide moves the view window */
+  const tx=ROOM.W/2,ty=10,tz=ROOM.D/2,dd=140;c.position.set(tx+dd*Math.cos(CAM.el)*Math.sin(CAM.az),ty+dd*Math.sin(CAM.el),tz+dd*Math.cos(CAM.el)*Math.cos(CAM.az));c.lookAt(tx,ty,tz)}
 /* a wall faces you when the camera is on the room side of it */
 const wallShown=k=>{const n=WALL_N[k];return n[0]*Math.sin(CAM.az)+n[2]*Math.cos(CAM.az)>0};
 function habObj(h){let o=R3.habs.get(h.id);if(o)return o;const T=THREE;
@@ -1049,7 +1063,7 @@ function hitTest(cx,cy){if(!R3)return null;const ray=rayAt(cx,cy),objs=[],build=
     if(o===R3.floor)return{type:build?'floor':'none',p:x.point};
     return{type:build?'wall':'none',k:o.userData.k,p:x.point}}
   return null}
-/* touch: one finger turns the room (or drags a piece in Decorate), two fingers pinch to zoom and twist to turn */
+/* touch: one finger turns the room (or drags a piece in Decorate), two fingers slide, pinch to zoom and twist to turn. Mouse: drag turns, right/middle/Shift-drag slides, wheel zooms. */
 let pd=null;const HP=new Map();let lastTap=null,tapT=null;
 const hpArr=()=>[...HP.values()],hpDist=()=>{const a=hpArr();return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1},hpAng=()=>{const a=hpArr();return Math.atan2(a[1].y-a[0].y,a[1].x-a[0].x)},hpMid=()=>{const a=hpArr();return[(a[0].x+a[1].x)/2,(a[0].y+a[1].y)/2]};
 const alongOf=(p,k)=>k%2?p.z:p.x;
@@ -1062,9 +1076,9 @@ hc.addEventListener('pointerdown',e=>{if(!R3)return;e.preventDefault();hc.setPoi
   else if(EDIT&&hit&&hit.type==='level'&&!pd.btn){const l=hit.lv;sel={lv:l};pd.off=[l.x-hit.p.x,l.z-hit.p.z]}
   else sel=null;renderBar()});
 hc.addEventListener('pointermove',e=>{const q=HP.get(e.pointerId);if(!q||!pd)return;q.x=e.clientX;q.y=e.clientY;
-  if(pd.mode==='pinch'){if(HP.size<2||!camFree())return;CAM.zoom=clamp(pd.z0*hpDist()/pd.d0,.6,3.5);CAM.az=pd.az0-(hpAng()-pd.a0);const m=hpMid();if(CAMM){camPan(m[0]-pd.lm[0],m[1]-pd.lm[1]);pd.lm=m}else CAM.el=clamp(pd.el0+(m[1]-pd.m0[1])*.005,.15,1.45);return}
+  if(pd.mode==='pinch'){if(HP.size<2)return;CAM.zoom=clamp(pd.z0*hpDist()/pd.d0,.6,3.5);CAM.az=pd.az0-(hpAng()-pd.a0);const m=hpMid();camPan(m[0]-pd.lm[0],m[1]-pd.lm[1]);pd.lm=m;return}
   if(!pd.moved){if(Math.hypot(e.clientX-pd.x,e.clientY-pd.y)<8)return;pd.moved=true;pd.mode=EDIT&&pd.hit&&(pd.hit.type==='item'||pd.hit.type==='level')&&!pd.btn?'drag':'orbit';if(pd.mode==='drag'){sfx('pick');renderBar()}}
-  if(pd.mode==='orbit'){if(!camFree())return;if(pd.btn||(CAMM&&e.shiftKey)){camPan(e.clientX-pd.lx,e.clientY-pd.ly);pd.lx=e.clientX;pd.ly=e.clientY;return}CAM.az-=(e.clientX-pd.lx)*.009;CAM.el=clamp(CAM.el+(e.clientY-pd.ly)*.006,.15,1.45);pd.lx=e.clientX;pd.ly=e.clientY;return}
+  if(pd.mode==='orbit'){if(pd.btn||e.shiftKey){camPan(e.clientX-pd.lx,e.clientY-pd.ly);pd.lx=e.clientX;pd.ly=e.clientY;return}CAM.az-=(e.clientX-pd.lx)*.009;CAM.el=clamp(CAM.el+(e.clientY-pd.ly)*.006,.15,1.45);pd.lx=e.clientX;pd.ly=e.clientY;return}
   if(pd.mode==='drag'){
     if(pd.hit.type==='level')dragLevel(pd.hit.lv,e);
     else{const it=pd.hit.it;
@@ -1098,7 +1112,7 @@ function hEnd(e){if(!HP.has(e.pointerId))return;HP.delete(e.pointerId);const p=p
 hc.addEventListener('pointerup',hEnd);hc.addEventListener('pointercancel',hEnd);
 hc.addEventListener('contextmenu',e=>e.preventDefault());
 hc.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
-hc.addEventListener('wheel',e=>{e.preventDefault();if(!camFree())return;CAM.zoom=clamp(CAM.zoom*Math.exp(-e.deltaY*.0015),.6,3.5)},{passive:false});
+hc.addEventListener('wheel',e=>{e.preventDefault();CAM.zoom=clamp(CAM.zoom*Math.exp(-e.deltaY*.0015),.6,3.5)},{passive:false});
 hc.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 /* floor block sheet: size, height and pattern of a level block */
 let blk=null;
@@ -1130,7 +1144,9 @@ function renderMenuArt(){
   const sofa=thumbOf(vlib('sofa')),plant=thumbOf(vlib('plant'));
   artCanvas('artHouse',plant.width+sofa.width+5,Math.max(plant.height,sofa.height)+4,x=>{x.drawImage(plant,2,x.canvas.height-2-plant.height);x.drawImage(sofa,plant.width+3,x.canvas.height-2-sofa.height)});
   const cs=[0,1,2,3].map(r=>cropCv(starterRes(r,16)[FI(1,0,0)])),cw=Math.max(...cs.map(c=>c.width)),ch=Math.max(...cs.map(c=>c.height));
-  artCanvas('artColl',cw*4+10,ch+4,x=>cs.forEach((c,k)=>x.drawImage(c,2+k*(cw+2)+((cw-c.width)>>1),2+ch-c.height)))}
+  artCanvas('artColl',cw*4+10,ch+4,x=>cs.forEach((c,k)=>x.drawImage(c,2+k*(cw+2)+((cw-c.width)>>1),2+ch-c.height)));
+  /* planner: a habitling beside a short to-do list */
+  const pk=cs[0];artCanvas('artPlan',pk.width+30,ch+4,x=>{x.drawImage(pk,2,2+ch-pk.height);x.fillStyle=PAL[2];for(let r=0;r<3;r++){const y=3+r*Math.floor((ch-2)/3);x.fillRect(pk.width+6,y,3,3);x.fillRect(pk.width+11,y+1,r===1?10:15,1)}})}
 /* Save game: the whole state as a JSON file */
 function saveGame(){
   const d=new Date(),stamp=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
@@ -1231,8 +1247,23 @@ function feed(h){
   if(h.stage===0)return;
   const now=Date.now(),a=actor(h);h.feeds.push(now);
   a.eat=2.6;a.st='idle';sfx('feed');if(paceInfo(h,now).f===h.count)toast(`${h.name} is full ${PERW[h.per]}.`);
-  persist('hab',h);renderBar();if(ovOpen('ovD'))renderDetail()}
+  persist('hab',h);renderBar();if(ovOpen('ovD'))renderDetail();if(ovOpen('ovP'))renderPlanner()}
 
+/* ---------- planner ----------
+   About to lose streak: a habitling with a streak that still needs feeding, in the last part of its period (6 hours of a day, 2 days of a week, 5 days of a month).
+   Overdue: fed less than it should have been by now (behind an even pace through the period).
+   Everyone else, most urgent first: feeds still needed per hour left, then the full ones, then eggs. Empty groups aren't shown. */
+const SOON={day:6*36e5,week:2*864e5,month:5*864e5};
+function planOf(h,now=Date.now()){const s=pStart(now,h.per),e=pNext(s,h.per),p=paceInfo(h,now),left=h.count-p.f,tl=e-now,egg=h.stage===0;
+  const g=egg||left<=0?'rest':h.streak>0&&tl<=SOON[h.per]?'risk':p.f<p.exp?'over':'rest';
+  return{h,p,g,tl,egg,full:left<=0,rate:egg||left<=0?-1:left/Math.max(tl,6e4)}}
+function renderPlanner(){const box=$('#pBody');if(!box)return;const now=Date.now(),all=S.habs.map(h=>planOf(h,now));
+  if(!all.length){box.innerHTML='<p class="meta">No habitlings yet. Hatch one from the menu.</p>';return}
+  const by=(a,b)=>(a.egg-b.egg)||(a.full-b.full)||(b.rate-a.rate),grp=[['over','Overdue',(a,b)=>(b.p.exp-b.p.f)-(a.p.exp-a.p.f)||by(a,b)],['risk','About to lose streak',(a,b)=>a.tl-b.tl],['rest','Others',by]];
+  const card=o=>{const h=o.h;return`<div class="pc"><canvas data-hid="${esc(h.id)}" aria-hidden="true"></canvas><div class="pt"><b>${esc(h.purpose||h.name)}</b><div class="pm"><span>${o.egg?'Hatching soon':`${o.p.f}/${h.count} ${PERW[h.per]}`}</span>${h.streak>0?`<span>${h.streak} streak</span>`:''}</div></div><button class="b${o.full||o.egg?'':' y'}" data-act="feed" data-id="${esc(h.id)}"${o.egg?' disabled':''} aria-label="Feed ${esc(h.name)}">Feed</button></div>`};
+  box.innerHTML=grp.map(([k,l,sort])=>{const list=all.filter(o=>o.g===k).sort(sort);if(!list.length)return'';
+    const only=list.length===all.length&&k==='rest';return`<section>${only?'':`<h3>${l}</h3>`}${list.map(card).join('')}</section>`}).join('');
+  box.querySelectorAll('canvas[data-hid]').forEach(c=>{const h=byId(c.dataset.hid);if(!h)return;const src=habCv(h,FI(h.stage,0,0));c.width=src.width;c.height=src.height;c.getContext('2d').drawImage(src,0,0)})}
 /* ---------- add furniture ---------- */
 function addItem(vox,name,flat,cat,wall){cat=okCat(cat);const it={id:uid(),name,cat,wall:WALLCAT(cat)||!!wall,flat:!!flat,vox,x:ROOM.W/2,z:ROOM.D/2,y:cat==='doors'||!(WALLCAT(cat)||wall)?0:6,u:ROOM.W/2,rot:0,wl:0};if(it.wall){const k=[0,1,2,3].find(wallShown);it.wl=k==null?0:k}settle(it);DEC().items.push(it);decorChanged();return it}
 let fCat='livingroom';
@@ -1768,13 +1799,13 @@ const ACT={
   loadGame:()=>$('#loadFile').click(),
   loadDo:()=>applyLoad(),
   editMode:()=>{closeOv('ovSet');EDIT=true;sel=null;renderBar()},
-  editDone:()=>{EDIT=false;sel=null;camLoad();renderBar()},
+  editDone:()=>{EDIT=false;sel=null;renderBar()},
   camOpen:()=>{closeOv('ovConf');closeOv('ovSet');EDIT=false;sel=null;CAMM=true;renderBar()},
-  camDone:()=>{CONF.cam={az:CAM.az,el:CAM.el,zoom:CAM.zoom,px:CAM.px,pz:CAM.pz};saveConf();CAMM=false;renderBar();toast('Camera saved.')},
+  camDone:()=>{CONF.cam={az:CAM.az,el:CAM.el,zoom:CAM.zoom,sx:CAM.sx,sy:CAM.sy};saveConf();CAMM=false;renderBar();toast('Camera saved.')},
   camCancel:()=>{CAMM=false;camLoad();renderBar()},
   camReset:()=>{Object.assign(CAM,CAM_DEF)},
-  camCopy:()=>{const r=v=>Math.round(v*1000)/1000,t=JSON.stringify({az:r(CAM.az),el:r(CAM.el),zoom:r(CAM.zoom),px:r(CAM.px),pz:r(CAM.pz)});
-    const ok=()=>toast('Camera JSON copied.'),no=()=>openShare(t,'Camera settings','habitlings-camera.json','Your camera position: turn (az), tilt (el), zoom, and how far the view slides (px, pz). Copy it or download it as a file.');
+  camCopy:()=>{const r=v=>Math.round(v*1000)/1000,t=JSON.stringify({az:r(CAM.az),el:r(CAM.el),zoom:r(CAM.zoom),sx:r(CAM.sx),sy:r(CAM.sy)});
+    const ok=()=>toast('Camera JSON copied.'),no=()=>openShare(t,'Camera settings','habitlings-camera.json','Your camera position: turn (az), tilt (el), zoom, and how far the view slides right (sx) and up (sy). Copy it or download it as a file.');
     try{navigator.clipboard.writeText(t).then(ok,no)}catch(e){no()}},
   addFurn:()=>openAddFurn(),
   rotItem:()=>{if(sel&&sel.lv){const l=sel.lv;[l.sw,l.sd]=[l.sd,l.sw];settleLv(l);decorChanged();sfx('turn');return}const it=sel&&sel.it;if(!it||it.wall)return;it.rot=(it.rot+1)&3;settle(it);decorChanged();sfx('turn')},
@@ -1791,6 +1822,7 @@ const ACT={
   addSet:b=>{const t=S.sets.find(x=>x.id===b.dataset.id);if(!t)return;const it=addItem(t.vox,t.name,t.flat,t.cat,t.wall);sel={it};renderBar();closeOv('ovF');toast(`${t.name} added. Drag it into place.`)},
   openEditor:()=>{closeOv('ovSet');ED.fr=null;ED.from='settings';go('editor')},
   collection:()=>{closeOv('ovSet');openOpen('critter')},
+  planner:()=>{closeOv('ovSet');runEval();renderPlanner();openOv('ovP')},
   howOpen:()=>openOv('ovHow'),
   edBack:()=>leaveEditor(),
   colTool:b=>{CT.t=b.dataset.t;CT.from=null;CT.to=null;CT.hue=0;CT.base=null;if(CT.t==='hue')hueStart();renderColTool()},
