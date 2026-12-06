@@ -6,7 +6,13 @@ Hatch a habitling for each habit, set how often it needs feeding (per day, week 
 
 ## Play
 
-Open `index.html` in any modern browser. It's a single file with no build step; progress is saved in the browser. The 3D house loads three.js from a CDN, so it needs an internet connection.
+Open `index.html` in any modern browser. It's a single page with no build step; progress is saved in the browser. The 3D house loads three.js from a CDN.
+
+### Offline and on your phone
+
+When the game is served over https (for example GitHub Pages), a service worker (`sw.js`) keeps a copy of the page, its icons and three.js after the first visit, so it then opens with no connection. Online, the page is always fetched fresh, so updates arrive by themselves.
+
+On a phone, use the browser's Add to Home Screen to install it as an app (`manifest.webmanifest` and the `icon-*.png` files). Offline support doesn't work when `index.html` is opened as a local file.
 
 ## Features
 
