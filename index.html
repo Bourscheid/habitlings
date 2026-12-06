@@ -158,7 +158,8 @@ textarea{width:100%;min-height:120px;font-size:13px;overflow-wrap:anywhere}
 .ltab[aria-pressed=true]{background:var(--m);color:var(--n)}
 .lrow{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;border:0;border-radius:12px;background:var(--n2);color:var(--m);cursor:pointer;padding:4px 12px;font-size:16px;text-align:left}
 .lrow[aria-pressed=true]{background:var(--m);color:var(--n)}
-.cpal{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.cpal{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}
+.cwheel{width:220px;height:220px;display:block;margin:0 auto;touch-action:none;cursor:crosshair}
 #loupe{position:fixed;width:84px;height:84px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.4);pointer-events:none;display:none;z-index:9;overflow:hidden;transform:translate(-50%,-130%)}
 #loupe i{position:absolute;left:0;right:0;height:50%}#loupe i:first-child{top:0}#loupe i:last-child{bottom:0}
 #dropDot{position:fixed;width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.4);pointer-events:none;display:none;z-index:9;transform:translate(-50%,-50%)}
@@ -295,6 +296,7 @@ textarea{width:100%;min-height:120px;font-size:13px;overflow-wrap:anywhere}
     <li><b>Pinch</b> to zoom and <b>drag with two fingers</b> to pan. A quick <b>pinch in</b> fits the drawing to the screen.</li>
     <li><b>Tap with two fingers</b> to undo, <b>three fingers</b> to redo.</li>
     <li><b>Swipe up or down with three fingers</b> to open copy and paste.</li>
+    <li><b>Draw a shape and keep holding</b>: it snaps to a clean line, arc, ellipse, triangle, rectangle or polygon. Keep holding and move to resize and turn it; touch a second finger to make it perfect.</li>
     <li><b>Touch and hold</b> the canvas to pick a colour. The ring shows the new colour on top and the current one below.</li>
     <li><b>Drag the colour button</b> onto the canvas to fill an area (ColorDrop).</li>
     <li><b>Move</b> slides the drawing; its tray flips, turns and resets it.</li>
@@ -311,7 +313,7 @@ textarea{width:100%;min-height:120px;font-size:13px;overflow-wrap:anywhere}
 const PAL=[null,'#122033','#cfe9cf','#8c1d2b','#d03a3a','#f27d6b','#a14a16','#e8822a','#f7b45c','#a88a1c','#f2d047','#fff1a0','#2f6b2a','#4fa83d','#a3e05a','#1d5e66','#2fa3a0','#7fe0c8','#23407a','#3b72d4','#7fb4f5','#4a2a6e','#7d4fc0','#b48ef0','#8a2f6a','#d65aa3','#f5a3cf','#4f3424','#8a5a3a','#c99366','#4a4f5c','#8b93a3','#c8cfdb',
   '#f1e3c6','#dcc59b','#c98d5a','#a86f43','#fff6e3','#2b2133','#9fd8f5','#ffffff','#3f7fc9','#9a6a40','#c96f3f','#e05a7a','#f28aa5','#24324a','#ffe27a','#b8c0cc','#7a4a2a','#c48a55','#7a4f30','#7fc4ea','#c94f4f','#f2c46d','#a0703f'];
 const hexRGB=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
-const RGB=PAL.map(h=>h?hexRGB(h):null),NAVY=RGB[1];
+const RGB=PAL.map(h=>h?hexRGB(h):null),NAVY=RGB[1],BASE_N=PAL.length;
 const SPECIES=['blob','cat','bunny','bear'],SP_L=['Blob','Cat','Bunny','Bear'],SP_RAMP=[4,1,7,8];
 const STAGE=['Egg','Kid','Teen','Adult'];
 const ANIM=['idle','happy','sad','walk','eat','sleep'];
@@ -377,8 +379,25 @@ function svg(n){return`<svg class="i" viewBox="0 0 24 24" fill="none" stroke="cu
 
 /* ---------- pixel codec ---------- */
 const N=256,ALPH='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
-function encF(u){const n=u.length;let s='',i=0;while(i<n){const v=u[i];let k=1;while(i+k<n&&u[i+k]===v&&k<1295)k++;s+=ALPH[v]+k.toString(36).padStart(2,'0');i+=k}return s}
-function decF(s,n){if(typeof s!=='string'||s.length%3||!(n>0))return null;const u=new Uint8Array(n);let p=0;for(let i=0;i<s.length;i+=3){const v=ALPH.indexOf(s[i]),k=parseInt(s.substr(i+1,2),36);if(v<0||v>=PAL.length||!(k>0)||p+k>n)return null;u.fill(v,p,p+k);p+=k}return p===n?u:null}
+/* Pixels are indexes into PAL in memory. PAL starts with the built-in colours and grows when you pick a new one.
+   Saved strings carry real colours: "~" + index width + the image's own colours (6 hex each, "------" for clear) + "|" + runs of (index, count).
+   Strings without "~" are the older format: runs of a built-in palette index. */
+function colIdx(hex){hex=String(hex).toLowerCase();let i=PAL.indexOf(hex);if(i>0)return i;
+  if(PAL.length<256){PAL.push(hex);RGB.push(hexRGB(hex));return PAL.length-1}
+  const[r,g,b]=hexRGB(hex);let best=1,bd=1e9;for(let k=1;k<PAL.length;k++){const c=RGB[k],d=(c[0]-r)**2+(c[1]-g)**2+(c[2]-b)**2;if(d<bd){bd=d;best=k}}return best}
+function encF(u){const n=u.length,loc=[],map=new Map(),runs=[];let i=0;
+  while(i<n){const v=u[i];let k=1;while(i+k<n&&u[i+k]===v&&k<1295)k++;let li=map.get(v);if(li==null){li=loc.length;map.set(v,li);loc.push(v)}runs.push(li,k);i+=k}
+  const wd=loc.length>62?2:1,ix=v=>wd===1?ALPH[v]:ALPH[(v/62)|0]+ALPH[v%62];
+  let s='~'+wd+loc.map(v=>v&&PAL[v]?PAL[v].slice(1):'------').join('')+'|';
+  for(let j=0;j<runs.length;j+=2)s+=ix(runs[j])+runs[j+1].toString(36).padStart(2,'0');return s}
+function decF(s,n){if(typeof s!=='string'||!(n>0))return null;const u=new Uint8Array(n);let p=0;
+  if(s[0]==='~'){const wd=+s[1],bar=s.indexOf('|');if((wd!==1&&wd!==2)||bar<2||(bar-2)%6)return null;const loc=[];
+    for(let i=2;i<bar;i+=6){const h=s.substr(i,6);if(h==='------')loc.push(0);else if(/^[0-9a-f]{6}$/i.test(h))loc.push(colIdx('#'+h));else return null}
+    const body=s.slice(bar+1),st=wd+2;if(body.length%st)return null;
+    for(let i=0;i<body.length;i+=st){const v=wd===1?ALPH.indexOf(body[i]):ALPH.indexOf(body[i])*62+ALPH.indexOf(body[i+1]),k=parseInt(body.substr(i+wd,2),36);if(v<0||v>=loc.length||!(k>0)||p+k>n)return null;u.fill(loc[v],p,p+k);p+=k}
+    return p===n?u:null}
+  if(s.length%3)return null;
+  for(let i=0;i<s.length;i+=3){const v=ALPH.indexOf(s[i]),k=parseInt(s.substr(i+1,2),36);if(v<0||v>=BASE_N||!(k>0)||p+k>n)return null;u.fill(v,p,p+k);p+=k}return p===n?u:null}
 const encSet=fr=>fr.map(encF);
 function decSet(a,n=256){if(!Array.isArray(a)||a.length!==48)return null;const o=a.map(s=>decF(s,n));return o.every(Boolean)?o:null}
 const up2=(px,w,h)=>{const o=new Uint8Array(w*h*4);for(let y=0;y<h*2;y++)for(let x=0;x<w*2;x++)o[y*w*2+x]=px[(y>>1)*w+(x>>1)];return o};
@@ -950,7 +969,7 @@ function renderEd(){
   $('#bFrame').textContent=String(ED.f+1);$('#bFrame').setAttribute('aria-label',`Layer ${ED.f+1}. Tap to switch`);
   $('#bPlay').innerHTML=svg(ED.playing?'pause':'play');$('#bPlay').setAttribute('aria-label',ED.playing?'Pause':'Play animation');
   $('#bBoth').setAttribute('aria-pressed',ED.both);
-  if($('#ddAct').classList.contains('on'))renderActions();if($('#ddLayer').classList.contains('on'))renderLayers();if($('#ddCol').classList.contains('on'))renderColors()}
+  if($('#ddAct').classList.contains('on'))renderActions();if($('#ddLayer').classList.contains('on'))renderLayers();if($('#ddCol').classList.contains('on'))renderSwatches()}
 let clipOn=false;
 /* view */
 function fitView(){const r=ec.getBoundingClientRect();if(!r.width)return;const z=Math.max(.5,Math.min((r.width-32)/ED.w,(r.height-150)/ED.h));ED.zoom=z>=1?Math.floor(z):z;ED.panX=(r.width-ED.w*ED.zoom)/2;ED.panY=Math.max(30,(r.height-110-ED.h*ED.zoom)/2+20);ED.needFit=false}
@@ -1003,15 +1022,90 @@ function startMulti(){const[cx,cy]=centroid();GS={mode:'multi',n:Math.max(GS&&GS
 function beginStroke(e){
   if(ED.playing){ED.playing=false;renderEd()}
   const[i,j]=cellOf(e.clientX,e.clientY),idx=ED.tool==='move'?targets():[curI()];
-  GS={mode:ED.tool==='move'?'move':'stroke',t0:performance.now(),x0:e.clientX,y0:e.clientY,i0:i,j0:j,li:i,lj:j,idx,snap:idx.map(k=>ED.fr[k].slice()),moved:false};
-  if(GS.mode==='stroke'){const c=ED.tool==='erase'?0:ED.col;paint(ED.fr[curI()],i,j,c,ED.tool==='erase'?ED.era:ED.pen);drawEd()}
+  GS={mode:ED.tool==='move'?'move':'stroke',pid:e.pointerId,t0:performance.now(),x0:e.clientX,y0:e.clientY,i0:i,j0:j,li:i,lj:j,idx,snap:idx.map(k=>ED.fr[k].slice()),moved:false,path:[cellF(e.clientX,e.clientY)],hx:e.clientX,hy:e.clientY};
+  if(GS.mode==='stroke'){paint(ED.fr[curI()],i,j,strokeCol(),strokeSize());drawEd()}
   GS.hold=setTimeout(()=>{if(GS&&!GS.moved&&(GS.mode==='stroke'||GS.mode==='move'))enterPick(e.clientX,e.clientY)},450)}
-function cancelStroke(){if(GS&&GS.snap)GS.idx.forEach((k,n)=>ED.fr[k]=GS.snap[n]);clearTimeout(GS&&GS.hold);drawEd()}
+const strokeCol=()=>ED.tool==='erase'?0:ED.col,strokeSize=()=>ED.tool==='erase'?ED.era:ED.pen;
+const cellF=(cx,cy)=>{const r=ec.getBoundingClientRect();return[(cx-r.left-ED.panX)/ED.zoom,(cy-r.top-ED.panY)/ED.zoom]};
+function cancelStroke(){if(GS&&GS.snap)GS.idx.forEach((k,n)=>ED.fr[k]=GS.snap[n]);clearTimeout(GS&&GS.hold);clearTimeout(GS&&GS.qt);drawEd()}
 function enterPick(x,y){cancelStroke();GS={mode:'pick',old:ED.col,val:null};$('#loupe').style.display='block';updPick(x,y)}
 function updPick(x,y){const[i,j]=cellOf(x,y),v=inArt(i,j)?ED.fr[shownIndex()][j*ED.w+i]:0;GS.val=v;const L=$('#loupe');L.style.left=x+'px';L.style.top=y+'px';L.firstElementChild.style.background=v?PAL[v]:'repeating-conic-gradient(#33465a 0 25%,#3d5165 0 50%) 0 0/12px 12px';L.lastElementChild.style.background=PAL[GS.old]}
+
+/* ---------- QuickShape: draw, then hold still and the stroke snaps to a clean shape (line, arc, ellipse, triangle, rectangle, polygon, polyline).
+   While still holding, move to resize and turn it; touch a second finger to make it perfect (circle, regular polygon, 15° angles). ---------- */
+const QS_HOLD=550;
+const dst=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+function segDist(p,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;let t=l?((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l:0;t=clamp(t,0,1);return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy)}
+function pathLen(P){let L=0;for(let i=1;i<P.length;i++)L+=dst(P[i-1],P[i]);return L}
+function resample(P,n){const L=pathLen(P);if(!L)return[P[0]];const step=L/(n-1),out=[P[0]];let acc=0;
+  for(let i=1;i<P.length;i++){let a=P[i-1];const b=P[i];let d=dst(a,b);while(acc+d>=step&&out.length<n){const t=(step-acc)/d;a=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];out.push(a);d=dst(a,b);acc=0}acc+=d}
+  while(out.length<n)out.push(P[P.length-1]);return out}
+function rdp(P,eps){if(P.length<3)return P.slice();let mi=0,md=0;for(let i=1;i<P.length-1;i++){const d=segDist(P[i],P[0],P[P.length-1]);if(d>md){md=d;mi=i}}
+  if(md<=eps)return[P[0],P[P.length-1]];return rdp(P.slice(0,mi+1),eps).slice(0,-1).concat(rdp(P.slice(mi),eps))}
+function circ3(a,b,c){const d=2*(a[0]*(b[1]-c[1])+b[0]*(c[1]-a[1])+c[0]*(a[1]-b[1]));if(Math.abs(d)<1e-6)return null;
+  const A=a[0]*a[0]+a[1]*a[1],B=b[0]*b[0]+b[1]*b[1],C=c[0]*c[0]+c[1]*c[1];const x=(A*(b[1]-c[1])+B*(c[1]-a[1])+C*(a[1]-b[1]))/d,y=(A*(c[0]-b[0])+B*(a[0]-c[0])+C*(b[0]-a[0]))/d;return{x,y,r:Math.hypot(a[0]-x,a[1]-y)}}
+const mean=P=>{let x=0,y=0;for(const p of P){x+=p[0];y+=p[1]}return[x/P.length,y/P.length]};
+const snapA=(a,deg=15)=>{const s=deg*Math.PI/180;return Math.round(a/s)*s};
+function ellipsePts(cx,cy,rx,ry,th,a0=0,a1=Math.PI*2){const per=Math.PI*(rx+ry)*Math.abs(a1-a0)/(Math.PI*2),n=Math.max(16,Math.ceil(per*1.5)),out=[],c=Math.cos(th),s=Math.sin(th);
+  for(let k=0;k<=n;k++){const t=a0+(a1-a0)*k/n,u=Math.cos(t)*rx,v=Math.sin(t)*ry;out.push([cx+u*c-v*s,cy+u*s+v*c])}return out}
+function regPoly(C,r,n,a0){const out=[];for(let k=0;k<=n;k++){const a=a0+k*2*Math.PI/n;out.push([C[0]+Math.cos(a)*r,C[1]+Math.sin(a)*r])}return out}
+function fitShape(P0){
+  const P=P0.filter((p,i)=>!i||dst(p,P0[i-1])>.05);if(P.length<2)return null;
+  const L=pathLen(P);if(L<2)return null;
+  const a=P[0],b=P[P.length-1],ch=dst(a,b);
+  let md=0;for(const p of P)md=Math.max(md,segDist(p,a,b));
+  if(ch>=1.5&&md<=Math.max(.7,ch*.09))return{type:'line',pts:[a,b],closed:false};
+  const closed=ch<Math.max(1.5,L*.18);
+  if(!closed){
+    const Q=resample(P,48),m=Q[24],c=circ3(a,m,b);
+    if(c&&c.r<L*2){let e=0;for(const p of Q)e=Math.max(e,Math.abs(Math.hypot(p[0]-c.x,p[1]-c.y)-c.r));
+      if(e<=Math.max(.7,c.r*.12)){const an=p=>Math.atan2(p[1]-c.y,p[0]-c.x);let a0=an(a),am=an(m),a1=an(b);
+        const norm=v=>{while(v<a0)v+=Math.PI*2;return v};am=norm(am);a1=norm(a1);if(am>a1)a1-=Math.PI*2;
+        return{type:'arc',closed:false,c,a0,a1,pts:ellipsePts(c.x,c.y,c.r,c.r,0,a0,a1)}}}
+    const Rd=rdp(P,Math.max(.8,L*.05));if(Rd.length>=3&&Rd.length<=7)return{type:'polyline',pts:Rd,closed:false};
+    return null}
+  const Q=resample(P.concat([P[0]]),72).slice(0,-1),C=mean(Q);
+  let sxx=0,syy=0,sxy=0;for(const p of Q){const u=p[0]-C[0],v=p[1]-C[1];sxx+=u*u;syy+=v*v;sxy+=u*v}sxx/=Q.length;syy/=Q.length;sxy/=Q.length;
+  const tr=sxx+syy,dt=Math.sqrt(Math.max(0,(sxx-syy)**2/4+sxy*sxy)),l1=tr/2+dt,l2=Math.max(1e-6,tr/2-dt),th=.5*Math.atan2(2*sxy,sxx-syy);
+  const rx=Math.sqrt(2*l1),ry=Math.sqrt(2*l2);let ee=0;
+  for(const p of Q){const u=p[0]-C[0],v=p[1]-C[1],x=u*Math.cos(th)+v*Math.sin(th),y=-u*Math.sin(th)+v*Math.cos(th);ee+=Math.abs(Math.hypot(x/rx,y/ry)-1)}ee/=Q.length;
+  let fi=0,fd=0;for(let i=0;i<Q.length;i++){const d=dst(Q[i],Q[0]);if(d>fd){fd=d;fi=i}}
+  const rbar=Math.max(1,(rx+ry)/2),half1=Q.slice(0,fi+1),half2=Q.slice(fi).concat([Q[0]]);
+  let V=rdp(half1,rbar*.17).slice(0,-1).concat(rdp(half2,rbar*.17).slice(0,-1));
+  for(let it=0;it<4&&V.length>3;it++){let drop=-1;for(let i=0;i<V.length;i++){const p=V[(i+V.length-1)%V.length],q=V[i],r=V[(i+1)%V.length];if(segDist(q,p,r)<rbar*.12){drop=i;break}}if(drop<0)break;V.splice(drop,1)}
+  let pe=0;for(const p of Q){let m=1e9;for(let i=0;i<V.length;i++)m=Math.min(m,segDist(p,V[i],V[(i+1)%V.length]));pe+=m}pe=pe/Q.length/rbar;
+  const poly={type:'polygon',closed:true,n:V.length,pts:V.concat([V[0]])},ell={type:'ellipse',closed:true,C,rx,ry,th,pts:ellipsePts(C[0],C[1],rx,ry,th)};
+  if(V.length>=3&&V.length<=4&&pe<.09&&pe<ee)return poly;
+  if(ee<.14)return ell;
+  if(V.length>=3&&V.length<=8&&pe<.1)return poly;
+  return null}
+function perfectShape(sh){
+  if(sh.type==='line'){const[a,b]=sh.pts,an=snapA(Math.atan2(b[1]-a[1],b[0]-a[0])),l=dst(a,b);return[a,[a[0]+Math.cos(an)*l,a[1]+Math.sin(an)*l]]}
+  if(sh.type==='ellipse'){const r=(sh.rx+sh.ry)/2;return ellipsePts(sh.C[0],sh.C[1],r,r,0)}
+  if(sh.type==='polygon'){const V=sh.pts.slice(0,-1),C=mean(V),r=V.reduce((s,p)=>s+dst(p,C),0)/V.length,n=V.length;
+    let a0=Math.atan2(V[0][1]-C[1],V[0][0]-C[0]);if(n===4)a0=Math.PI/4+Math.round((a0-Math.PI/4)/(Math.PI/2))*(Math.PI/2);else if(n===3)a0=-Math.PI/2+Math.round((a0+Math.PI/2)/(2*Math.PI/3))*(2*Math.PI/3);else a0=snapA(a0);
+    return regPoly(C,r,n,a0)}
+  if(sh.type==='polyline'){const out=[sh.pts[0]];for(let i=1;i<sh.pts.length;i++){const p=out[i-1],q=sh.pts[i],an=snapA(Math.atan2(q[1]-sh.pts[i-1][1],q[0]-sh.pts[i-1][0])),l=dst(q,sh.pts[i-1]);out.push([p[0]+Math.cos(an)*l,p[1]+Math.sin(an)*l])}return out}
+  if(sh.type==='arc'){const{c}=sh,a0=snapA(sh.a0),a1=a0+snapA(sh.a1-sh.a0);return ellipsePts(c.x,c.y,c.r,c.r,0,a0,a1)}
+  return sh.pts}
+/* where the shape is now: the fit (or its perfect version), then scaled and turned by how the finger moved since the snap */
+function shapeNow(){const q=GS.qs,base=q.perfect?q.pp:q.sh.pts,f=q.f;
+  if(q.sh.type==='line'){const a=base[0];let b=f;if(q.perfect){const an=snapA(Math.atan2(f[1]-a[1],f[0]-a[0])),l=dst(a,f);b=[a[0]+Math.cos(an)*l,a[1]+Math.sin(an)*l]}return[a,b]}
+  const C=q.C,v0=[q.f0[0]-C[0],q.f0[1]-C[1]],v=[f[0]-C[0],f[1]-C[1]],l0=Math.hypot(...v0);if(l0<1)return base;
+  const sc=Math.hypot(...v)/l0,rt=Math.atan2(v[1],v[0])-Math.atan2(v0[1],v0[0]),c=Math.cos(rt)*sc,s=Math.sin(rt)*sc;
+  return base.map(p=>{const u=p[0]-C[0],w=p[1]-C[1];return[C[0]+u*c-w*s,C[1]+u*s+w*c]})}
+function drawShape(){const k=GS.idx[0],u=GS.snap[0].slice(),P=shapeNow(),c=strokeCol(),sz=strokeSize(),fl=p=>[Math.floor(p[0]),Math.floor(p[1])];
+  let prev=fl(P[0]);paint(u,prev[0],prev[1],c,sz);for(let i=1;i<P.length;i++){const q=fl(P[i]);if(q[0]!==prev[0]||q[1]!==prev[1])line(u,prev[0],prev[1],q[0],q[1],c,sz);prev=q}
+  ED.fr[k]=u;drawEd()}
+function trySnap(){if(!GS||GS.mode!=='stroke'||!GS.moved)return;const sh=fitShape(GS.path);if(!sh)return;
+  const f=GS.path[GS.path.length-1],C=sh.type==='line'?sh.pts[0]:mean(sh.closed?sh.pts.slice(0,-1):sh.pts);
+  GS.mode='shape';GS.qs={sh,pp:perfectShape(sh),perfect:false,f0:f,f,C};drawShape();
+  flash({line:'Line',arc:'Arc',ellipse:'Ellipse',polygon:sh.n===3?'Triangle':sh.n===4?'Rectangle':'Polygon',polyline:'Polyline'}[sh.type])}
+
 ec.addEventListener('pointerdown',e=>{
   e.preventDefault();ec.setPointerCapture(e.pointerId);closeDrops();
   PTS.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(GS&&GS.mode==='shape'){if(e.pointerId!==GS.pid&&!GS.qs.perfect){GS.qs.perfect=true;drawShape();flash('Perfect')}return}
   if(e.pointerType==='mouse'&&(e.button===1||e.button===2||spaceDown)){GS={mode:'pan',x:e.clientX,y:e.clientY};return}
   if(e.pointerType==='mouse'&&e.altKey){enterPick(e.clientX,e.clientY);return}
   if(PTS.size===1){if(!ED.fr)return;beginStroke(e)}
@@ -1021,6 +1115,7 @@ ec.addEventListener('pointermove',e=>{
   if(!GS)return;
   if(GS.mode==='pan'){ED.panX+=e.clientX-GS.x;ED.panY+=e.clientY-GS.y;GS.x=e.clientX;GS.y=e.clientY;drawEd();return}
   if(GS.mode==='pick'){updPick(e.clientX,e.clientY);return}
+  if(GS.mode==='shape'){if(e.pointerId!==GS.pid)return;GS.qs.f=cellF(e.clientX,e.clientY);drawShape();return}
   if(GS.mode==='multi'){
     const[cx,cy]=centroid();GS.maxMove=Math.max(GS.maxMove,Math.hypot(cx-GS.c0[0],cy-GS.c0[1]));
     if(GS.n>=3){if(!GS.clip&&Math.abs(cy-GS.c0[1])>45){GS.clip=true;clipOn=true;renderEd()}return}
@@ -1028,18 +1123,21 @@ ec.addEventListener('pointermove',e=>{
     ED.zoom=z;ED.panX=cx-r.left-ax*z;ED.panY=cy-r.top-ay*z;if(Math.abs(z-GS.z0)>.05)GS.maxMove=Math.max(GS.maxMove,20);drawEd();return}
   if(GS.mode==='stroke'||GS.mode==='move'){
     if(!GS.moved&&Math.hypot(e.clientX-GS.x0,e.clientY-GS.y0)>6){GS.moved=true;clearTimeout(GS.hold)}
+    if(GS.mode==='stroke'){GS.path.push(cellF(e.clientX,e.clientY));
+      if(GS.moved&&Math.hypot(e.clientX-GS.hx,e.clientY-GS.hy)>4){GS.hx=e.clientX;GS.hy=e.clientY;clearTimeout(GS.qt);GS.qt=setTimeout(trySnap,QS_HOLD)}}
     const[i,j]=cellOf(e.clientX,e.clientY);if(i===GS.li&&j===GS.lj)return;
     if(GS.mode==='move')GS.idx.forEach((k,n)=>ED.fr[k]=shift(GS.snap[n],i-GS.i0,j-GS.j0));
-    else line(ED.fr[curI()],GS.li,GS.lj,i,j,ED.tool==='erase'?0:ED.col,ED.tool==='erase'?ED.era:ED.pen);
+    else line(ED.fr[curI()],GS.li,GS.lj,i,j,strokeCol(),strokeSize());
     GS.li=i;GS.lj=j;drawEd()}});
 function endPointer(e){
   PTS.delete(e.pointerId);if(!GS)return;
+  if(GS.mode==='shape'&&e.pointerId!==GS.pid)return;
   if(GS.mode==='multi'){if(PTS.size>0){startMulti();return}
     const dt=performance.now()-GS.t0;if(!GS.clip&&GS.n===2&&dt<450&&GS.minRatio<.72){fitView();drawEd();flash('Fit to screen')}else if(!GS.clip&&dt<350&&GS.maxMove<14){if(GS.n===2)undo();else if(GS.n>=3)redo()}GS=null;return}
   if(GS.mode==='pick'){$('#loupe').style.display='none';if(GS.val){ED.col=GS.val;if(ED.tool==='erase')ED.tool='pen'}GS=null;renderEd();return}
-  if(GS.mode==='stroke'||GS.mode==='move'){clearTimeout(GS.hold);pushUndo(GS.idx.map((k,n)=>({i:k,b:GS.snap[n],a:ED.fr[k].slice()})));GS=null;return}
+  if(GS.mode==='stroke'||GS.mode==='move'||GS.mode==='shape'){clearTimeout(GS.hold);clearTimeout(GS.qt);pushUndo(GS.idx.map((k,n)=>({i:k,b:GS.snap[n],a:ED.fr[k].slice()})));GS=null;if($('#ddCol').classList.contains('on'))renderSwatches();return}
   GS=null}
-ec.addEventListener('pointerup',endPointer);ec.addEventListener('pointercancel',e=>{if(GS&&(GS.mode==='stroke'||GS.mode==='move'))cancelStroke();PTS.delete(e.pointerId);if(!PTS.size)GS=null});
+ec.addEventListener('pointerup',endPointer);
 ec.addEventListener('contextmenu',e=>e.preventDefault());
 ec.addEventListener('wheel',e=>{e.preventDefault();const r=ec.getBoundingClientRect();
   if(e.ctrlKey||e.metaKey){const z=clamp(ED.zoom*Math.exp(-e.deltaY*.01),.5,64),ax=(e.clientX-r.left-ED.panX)/ED.zoom,ay=(e.clientY-r.top-ED.panY)/ED.zoom;ED.zoom=z;ED.panX=e.clientX-r.left-ax*z;ED.panY=e.clientY-r.top-ay*z}
@@ -1064,9 +1162,38 @@ function closeDrops(){document.querySelectorAll('#vEditor .dd.on').forEach(d=>d.
 function toggleDrop(id){const d=$('#'+id),on=!d.classList.contains('on');closeDrops();if(!on)return;
   if(id==='ddAct')renderActions();else if(id==='ddLayer'){ED.ddStage=ED.st;renderLayers()}else renderColors();
   d.classList.add('on');$({ddAct:'#bAct',ddLayer:'#bLayer',ddCol:'#bCol'}[id]).setAttribute('aria-expanded','true')}
+/* Colour panel: a wheel (hue ring around a saturation/brightness square) above the 20 colours used most in this drawing. */
+function usedColors(){const cnt=new Map();for(const u of ED.fr)for(let i=0;i<u.length;i++){const v=u[i];if(v)cnt.set(v,(cnt.get(v)||0)+1)}
+  const byHex=new Map();for(const[v,c]of cnt){const h=PAL[v];const o=byHex.get(h);if(o)o.c+=c;else byHex.set(h,{v,c})}
+  let list=[...byHex.values()].sort((p,q)=>q.c-p.c).map(o=>o.v);
+  if(ED.col&&!list.some(v=>PAL[v]===PAL[ED.col]))list=[ED.col,...list];return list.slice(0,20)}
+function renderSwatches(){const box=$('#cSw');if(!box)return;const list=usedColors();
+  box.innerHTML=list.length?list.map(k=>`<button class="sw" style="background:${PAL[k]}" data-act="pickCol" data-c="${k}" aria-label="Colour ${PAL[k]}" aria-pressed="${PAL[ED.col]===PAL[k]}"></button>`).join(''):'<p class="meta" style="grid-column:1/-1">Colours you draw with show up here.</p>'}
 function renderColors(){
-  $('#ddCol').innerHTML=`<h3>Colour</h3><div class="cpal">${PAL.slice(1).map((c,k)=>k+1).map(k=>`<button class="sw" style="background:${PAL[k]}" data-act="pickCol" data-c="${k}" aria-label="${k===1?'Navy':k===2?'Mint':'Colour '+k}" aria-pressed="${ED.col===k}"></button>`).join('')}</div>
-  <p class="meta">Drag the colour button onto the canvas to fill an area. Touch and hold the canvas to pick a colour.</p>`}
+  $('#ddCol').innerHTML=`<h3>Colour</h3><canvas id="cWheel" class="cwheel" aria-label="Colour wheel. Drag the ring for hue and the square for shade."></canvas><div class="cpal" id="cSw"></div>`;
+  WH.hsv=hexHSV(PAL[ED.col]||PAL[2]);drawWheel();renderSwatches()}
+const WH={hsv:[0,0,1],drag:null};
+const WS=220,WR=110,WI=88,WQ=Math.floor(WI*Math.SQRT2)-6;
+function hexHSV(h){const[r,g,b]=hexRGB(h).map(v=>v/255),mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;let hu=0;
+  if(d){hu=mx===r?((g-b)/d)%6:mx===g?(b-r)/d+2:(r-g)/d+4;hu*=60;if(hu<0)hu+=360}return[hu,mx?d/mx:0,mx]}
+function hsvHex(hu,sa,va){const f=n=>{const k=(n+hu/60)%6;return va-va*sa*Math.max(0,Math.min(k,4-k,1))};return'#'+[f(5),f(3),f(1)].map(v=>Math.round(v*255).toString(16).padStart(2,'0')).join('')}
+function drawWheel(){const c=$('#cWheel');if(!c)return;const d=devicePixelRatio||1;if(c.width!==WS*d){c.width=c.height=WS*d}
+  const x=c.getContext('2d');x.setTransform(d,0,0,d,0,0);x.clearRect(0,0,WS,WS);const C=WS/2,[hu,sa,va]=WH.hsv;
+  for(let a=0;a<360;a+=1){x.beginPath();x.strokeStyle=`hsl(${a},100%,50%)`;x.lineWidth=WR-WI;x.arc(C,C,(WR+WI)/2,(a-90.6)*Math.PI/180,(a-89+.6)*Math.PI/180);x.stroke()}
+  const q0=C-WQ/2;x.fillStyle=hsvHex(hu,1,1);x.fillRect(q0,q0,WQ,WQ);
+  let g=x.createLinearGradient(q0,0,q0+WQ,0);g.addColorStop(0,'#fff');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(q0,q0,WQ,WQ);
+  g=x.createLinearGradient(0,q0,0,q0+WQ);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(1,'#000');x.fillStyle=g;x.fillRect(q0,q0,WQ,WQ);
+  const ring=(px,py,fill)=>{x.beginPath();x.arc(px,py,8,0,7);x.fillStyle=fill;x.fill();x.lineWidth=3;x.strokeStyle='#fff';x.stroke();x.lineWidth=1;x.strokeStyle='rgba(0,0,0,.5)';x.stroke()};
+  const ang=(hu-90)*Math.PI/180;ring(C+Math.cos(ang)*(WR+WI)/2,C+Math.sin(ang)*(WR+WI)/2,hsvHex(hu,1,1));
+  ring(q0+sa*WQ,q0+(1-va)*WQ,hsvHex(hu,sa,va))}
+function wheelAt(e,start){const r=e.currentTarget.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*WS,py=(e.clientY-r.top)/r.height*WS,C=WS/2,dx=px-C,dy=py-C,dist=Math.hypot(dx,dy),q0=C-WQ/2;
+  if(start)WH.drag=dist>WI-4?'ring':(px>=q0-8&&px<=q0+WQ+8&&py>=q0-8&&py<=q0+WQ+8)?'sq':null;
+  if(WH.drag==='ring'){WH.hsv[0]=(Math.atan2(dy,dx)*180/Math.PI+90+360)%360}
+  else if(WH.drag==='sq'){WH.hsv[1]=clamp((px-q0)/WQ,0,1);WH.hsv[2]=clamp(1-(py-q0)/WQ,0,1)}
+  else return;drawWheel();$('#colDot').style.background=hsvHex(...WH.hsv)}
+$('#ddCol').addEventListener('pointerdown',e=>{if(e.target.id!=='cWheel')return;e.preventDefault();e.target.setPointerCapture(e.pointerId);wheelAt(e,true)});
+$('#ddCol').addEventListener('pointermove',e=>{if(e.target.id==='cWheel'&&WH.drag)wheelAt(e)});
+$('#ddCol').addEventListener('pointerup',e=>{if(e.target.id!=='cWheel'||!WH.drag)return;WH.drag=null;ED.col=colIdx(hsvHex(...WH.hsv));if(ED.tool!=='pen')ED.tool='pen';renderEd();renderSwatches()});
 function renderLayers(){
   const dd=$('#ddLayer');
   if(false){dd.innerHTML=`<div class="kv"><span>Width</span><div class="row"><button class="tb" data-act="grow" data-d="-4,0">−4</button><input type="number" id="eW" value="${ED.w}" min="2" max="${MAXW(ED.style)}" style="width:70px"><button class="tb" data-act="grow" data-d="4,0">+4</button></div><span>Height</span><div class="row"><button class="tb" data-act="grow" data-d="0,-4">−4</button><input type="number" id="eH" value="${ED.h}" min="2" max="${MAXH(ED.style)}" style="width:70px"><button class="tb" data-act="grow" data-d="0,4">+4</button></div></div><button class="b" data-act="resize">Apply size</button><p class="meta">Up to ${MAXW(ED.style)}×${MAXH(ED.style)}. The drawing stays anchored at the bottom middle.</p>`;return}
