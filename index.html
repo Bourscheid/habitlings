@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#0b1524">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="apple-mobile-web-app-title" content="Habitlings">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -23,7 +23,7 @@
    LAYOUT: slim top bar, full-bleed room; editor is a full-screen canvas with floating trays. */
 :root{color-scheme:dark;--n:#122033;--n2:#1c2e47;--n3:#27405f;--m:#cfe9cf;--m2:#93b3a0;--line:rgba(207,233,207,.14);--r:14px}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;background:var(--n);color:var(--m);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;background:var(--n);color:var(--m);font:16px/1.45 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
 button,input,select,textarea{font:inherit;color:inherit}
 button{-webkit-tap-highlight-color:transparent}
 h1,h2,h3{line-height:1.15;margin:0;font-weight:650;letter-spacing:-.01em}
@@ -70,8 +70,8 @@ body.edit #house{cursor:grab}
 /* floating controls on the house */
 .fab{position:absolute;left:max(16px,env(safe-area-inset-left));bottom:max(16px,env(safe-area-inset-bottom));z-index:3;box-shadow:0 10px 30px rgba(0,0,0,.45)}
 .ib.fab{width:52px;height:52px;background:rgba(28,46,71,.96)}.ib.fab:hover{background:var(--n3)}
-#editBar{display:flex;gap:8px;align-items:center;padding:6px;border-radius:999px;background:rgba(18,32,51,.96);border:1px solid var(--line)}
-#editBar .b{border-radius:999px;padding:10px 20px}#editBar[hidden],#menuBtn[hidden],#editBar .ib[hidden]{display:none}
+#editBar,#camBar{display:flex;gap:8px;align-items:center;padding:6px;border-radius:999px;background:rgba(18,32,51,.96);border:1px solid var(--line)}
+#editBar .b,#camBar .b{border-radius:999px;padding:10px 20px}#camBar[hidden],#editBar[hidden],#menuBtn[hidden],#editBar .ib[hidden]{display:none}
 #storeZone.on~#editBar{visibility:hidden}
 #storeZone{position:absolute;left:0;right:0;bottom:max(16px,env(safe-area-inset-bottom));z-index:4;margin:0 auto;width:min(320px,80%);height:64px;border:2px dashed var(--m2);border-radius:var(--r);display:none;align-items:center;justify-content:center;gap:10px;background:rgba(18,32,51,.9);color:var(--m);font-weight:600;pointer-events:none}
 #modeSeg{position:absolute;top:max(14px,env(safe-area-inset-top));left:0;right:0;margin:0 auto;width:max-content;z-index:3;display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(18,32,51,.96);border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.45)}#modeSeg[hidden]{display:none}
@@ -86,7 +86,7 @@ body[data-view=editor] #vHouse,body:not([data-view=editor]) #vEditor{display:non
 .b:hover{background:var(--n3)}.b.y{background:var(--m);color:var(--n)}.b.wide{width:100%}.b:disabled{opacity:.45;cursor:default}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .sw{aspect-ratio:1;min-height:30px;border:0;border-radius:8px;cursor:pointer;padding:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
-.sw[aria-pressed=true]{outline:2px solid var(--m);outline-offset:2px}
+.sw[aria-pressed=true]{outline:2px solid var(--m);outline-offset:2px;position:relative;z-index:1}
 .ck{display:flex;gap:10px;align-items:center;min-height:36px;font-size:15px}.ck input{width:20px;height:20px;accent-color:var(--m)}
 select,textarea,input[type=number],input[type=text],.f input{border:1px solid var(--line);background:var(--n2);padding:8px 12px;min-height:44px;font-size:16px;max-width:100%;border-radius:12px;color:var(--m)}
 /* sheets */
@@ -169,7 +169,8 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
 .ltab[aria-pressed=true]{background:var(--m);color:var(--n)}
 .lrow{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;border:0;border-radius:12px;background:var(--n2);color:var(--m);cursor:pointer;padding:4px 12px;font-size:16px;text-align:left}
 .lrow[aria-pressed=true]{background:var(--m);color:var(--n)}
-.cpal{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}
+/* swatch rows keep 5px of room around them so the selected ring is never cut off, even while scrolling */
+.cpal{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:8px;padding:5px;margin:-5px}.hpal{max-height:142px;overflow:auto}
 .cwheel{width:220px;height:220px;display:block;margin:0 auto;touch-action:none;cursor:crosshair}
 #loupe{position:fixed;width:84px;height:84px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.4);pointer-events:none;display:none;z-index:9;overflow:hidden;transform:translate(-50%,-130%)}
 #loupe i{position:absolute;left:0;right:0;height:50%}#loupe i:first-child{top:0}#loupe i:last-child{bottom:0}
@@ -193,13 +194,14 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
         <div id="storeZone" aria-hidden="true"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></svg> Drop here to put it back in your collection</div>
     <button class="ib fab" id="menuBtn" data-act="settings" aria-label="Menu" title="Menu" data-ico="menu"></button>
     <div class="fab" id="editBar" hidden><button class="b y" data-act="editDone">Done</button><button class="ib" data-act="addFurn" aria-label="Add furniture" title="Add furniture" data-ico="plus"></button><button class="ib" id="rotBtn" data-act="rotItem" aria-label="Turn the selected piece" title="Turn" data-ico="rotate" hidden></button><button class="ib" data-act="resetHouse" aria-label="Reset house to starter furniture" title="Reset house" data-ico="reset"></button></div>
+    <div class="fab" id="camBar" hidden><button class="b y" data-act="camDone">Done</button><button class="ib" data-act="camReset" aria-label="Reset the camera" title="Reset camera" data-ico="reset"></button><button class="ib" data-act="camCopy" aria-label="Copy camera settings as JSON" title="Copy camera JSON" data-ico="copy"></button><button class="b" data-act="camCancel">Cancel</button></div>
   </main>
 </div>
 
 <section id="vEditor" data-kind="critter" aria-label="Sprite editor">
   <header class="etop">
     <div class="eg">
-      <button class="ei" data-act="edBack" aria-label="Back" title="Back" data-ico="back"></button>
+      <button class="ei" data-act="edBack" aria-label="Close" title="Close" data-ico="close"></button>
       <button class="ei" data-act="ddToggle" data-dd="ddAct" id="bAct" aria-label="Actions" title="Actions" aria-expanded="false" data-ico="wrench"></button>
       <button class="ei" data-act="tool" data-t="move" aria-label="Move" title="Move" data-ico="move"></button>
     </div>
@@ -243,7 +245,7 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
   <div class="body"><h2 id="setT">Menu</h2>
   <div class="bento">
     <button class="bt big" data-act="hatch"><canvas id="artHatch" aria-hidden="true"></canvas><span><b>New habitling</b><small>Hatch an egg for a new habit</small></span></button>
-    <button class="bt" data-act="editMode"><canvas id="artHouse" aria-hidden="true"></canvas><span><b>Edit house</b><small>Furniture, floors, walls, doors and levels</small></span></button>
+    <button class="bt" data-act="editMode"><canvas id="artHouse" aria-hidden="true"></canvas><span><b>Decorate</b><small>Furniture, floors, walls, doors and levels</small></span></button>
     <button class="bt" data-act="collection"><canvas id="artColl" aria-hidden="true"></canvas><span><b>Collection</b><small>Looks, furniture, textures</small></span></button>
   </div></div>
   <div class="bb"><button class="x" data-act="close" aria-label="Close">✕</button><div class="act"><button class="x" data-act="loadGame" aria-label="Load game from a file" title="Load game" data-ico="upload"></button><button class="x" data-act="saveGame" aria-label="Save game to a file" title="Save game" data-ico="download"></button><input type="file" id="loadFile" accept=".json,application/json" hidden><button class="x" data-act="howOpen" aria-label="How habitlings work" title="How habitlings work" data-ico="help"></button><button class="x" data-act="confOpen" aria-label="Settings" title="Settings" data-ico="cog"></button></div></div>
@@ -255,9 +257,9 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
 <div class="ov" id="ovConf"><div class="sh wb" role="dialog" aria-modal="true" aria-labelledby="cfT">
   <div class="body"><h2 id="cfT">Settings</h2>
   <label class="ck"><input type="checkbox" id="cfSfx"> Sound effects</label>
-  <label class="ck"><input type="checkbox" id="cfMusic"> Music</label>
   <label class="f">Habitling size<div class="rng"><input type="range" id="cfScale" min="1" max="3" step="0.25"><b id="cfScaleV"></b></div></label>
-  <p class="meta">1× is the smallest. Bigger habitlings are easier to tap.</p></div>
+  <p class="meta">1× is the smallest. Bigger habitlings are easier to tap.</p>
+  <button class="mi" data-act="camOpen"><span>Position camera</span><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h3l2-3h8l2 3h3v11H3zM12 17a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg></button></div>
   <div class="bb"><button class="x" data-act="close" aria-label="Close">✕</button></div>
 </div></div>
 <div class="ov" id="ovL"><div class="sh wb" role="dialog" aria-modal="true" aria-labelledby="lT">
@@ -274,7 +276,7 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
       <li>Miss a period and the streak breaks: it stops growing and drops back one stage (a Kid stays a Kid).</li>
       <li>Each real day is one year of age. Habitlings sleep from 21:00 to 7:00.</li>
       <li>Drag the room to turn it and pinch to zoom. Double-tap the floor and they all come running.</li>
-      <li>Edit house has two views, picked at the top. <b>Furniture</b>: tap furniture or a habitling to redraw it, drag furniture to move it. <b>Building</b>: floors, walls, windows, doors, stairs and floor blocks; furniture fades out. Tap the wall or floor to redraw its texture, tap a block to change its size and pattern.</li><li>Use the turn button to rotate the piece you last moved, drop it on the bar at the bottom to put it back in your collection, and use + to add more. Doors snap to a wall and cut an opening. Floor blocks stack on each other or attach to a wall at height; add stairs so habitlings can climb up. The reset button puts back the starter house.</li>
+      <li>Decorate has two views, picked at the top. <b>Furniture</b>: drag furniture to move it. To redraw something, open it from your Collection. <b>Building</b>: floors, walls, windows, doors, stairs and floor blocks; furniture fades out. Tap the wall or floor to redraw its texture, tap a block to change its size and pattern.</li><li>Use the turn button to rotate the piece you last moved, drop it on the bar at the bottom to put it back in your collection, and use + to add more. Doors snap to a wall and cut an opening. Floor blocks stack on each other or attach to a wall at height; add stairs so habitlings can climb up. The reset button puts back the starter house.</li>
     </ul></div></div>
   <div class="bb"><button class="x" data-act="close" aria-label="Close">✕</button></div>
 </div></div>
@@ -302,17 +304,17 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
 </div></div>
 <div class="ov full" id="ovO"><div class="sh wb" role="dialog" aria-modal="true" aria-labelledby="oT">
   <div class="body"><p class="eyebrow">Collection</p><h2 id="oT">Habitlings</h2><div id="oBody" style="display:grid;gap:14px"></div></div>
-  <div class="bb"><button class="x" data-act="close" aria-label="Close">✕</button><button class="x" data-act="import" aria-label="Import JSON" title="Import JSON" data-ico="paste"></button><button class="x" data-act="collExport" aria-label="Export collection" title="Export collection" data-ico="download"></button><div class="btabs end" id="oTabs" role="group" aria-label="Collection type"></div></div>
+  <div class="bb"><button class="x" data-act="close" aria-label="Close">✕</button><button class="x" data-act="import" aria-label="Import collection" title="Import collection" data-ico="upload"></button><button class="x" data-act="collExport" aria-label="Export collection" title="Export collection" data-ico="download"></button><div class="btabs end" id="oTabs" role="group" aria-label="Collection type"></div></div>
 </div></div>
 <div class="ov" id="ovS"><div class="sh wb" role="dialog" aria-modal="true" aria-labelledby="sT">
   <div class="body"><h2 id="sT">Share as JSON</h2>
-  <p class="meta">Copy this JSON or download it as a file, and send it to another player. They tap Import in their Collection and paste it or choose the file.</p>
+  <p class="meta" id="sNote">Copy this JSON or download it as a file, and send it to another player. They tap Import in their Collection and paste it or choose the file.</p>
   <textarea id="sCode" readonly aria-label="JSON"></textarea>
   <p class="err" id="sMsg"></p></div>
   <div class="bb"><button class="x" data-act="close" aria-label="Close">✕</button><div class="act"><button class="b" data-act="dlCode">Download .json</button><button class="b y" data-act="copyCode">Copy</button></div></div>
 </div></div>
 <div class="ov" id="ovI"><div class="sh wb" role="dialog" aria-modal="true" aria-labelledby="iT">
-  <div class="body"><h2 id="iT">Import JSON</h2>
+  <div class="body"><h2 id="iT">Import collection</h2>
   <p class="meta">Paste JSON from another player, or choose a .json file: one object or a whole collection. Everything is added to your collection and nothing is replaced. If a name is taken, a number is added.</p>
   <textarea id="iCode" aria-label="JSON to import" placeholder='{"format":"habitlings-object", …}'></textarea><input type="file" id="iFile" accept=".json,application/json" hidden>
   <p class="err" id="iErr"></p></div>
@@ -362,9 +364,10 @@ const sleepMs=ms=>new Promise(r=>setTimeout(r,ms));
 
 /* ---------- style preference ---------- */
 let STYLE='mono16',prefUpd=0,EDIT=false;
-/* settings: sound effects, music, habitling size (1× is the smallest) */
-const CONF={sfx:true,music:true,scale:1};
-const sanConf=o=>({sfx:o&&o.sfx!==undefined?!!o.sfx:true,music:o&&o.music!==undefined?!!o.music:true,scale:clamp(+(o&&o.scale)||1,1,3)});
+/* settings: sound effects, habitling size (1× is the smallest) */
+const CONF={sfx:true,scale:1,cam:null};
+const sanConf=o=>({sfx:o&&o.sfx!==undefined?!!o.sfx:true,scale:clamp(+(o&&o.scale)||1,1,3),cam:sanCam(o&&o.cam)});
+function sanCam(c){if(!c||typeof c!=='object')return null;const n=(v,d)=>Number.isFinite(+v)?+v:d;return{az:n(c.az,-.785),el:clamp(n(c.el,.5),.15,1.45),zoom:clamp(n(c.zoom,1.75),.6,3.5),px:clamp(n(c.px,13.25),-24,24),pz:clamp(n(c.pz,-13.25),-24,24)}}
 try{const j=JSON.parse(localStorage.getItem('habitlings.prefs')||'null');if(j){Object.assign(CONF,sanConf(j));prefUpd=+j.upd||0}}catch(e){}
 
 const RES=()=>STYLES[STYLE].res;
@@ -405,6 +408,7 @@ const ICONS={
   bath:'M9 6L6.5 3.5a1.5 1.5 0 0 0-2.1 0L4 4a1.5 1.5 0 0 0 0 2.1V12M2 12h20M7 19v2M17 19v2M3 12v3a4 4 0 0 0 4 4h10a4 4 0 0 0 4-4v-3',
   kitchen:'M2 12h20M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8M4 8l16-4M8.9 6.8l-.5-1.8a2 2 0 0 1 1.5-2.4l1.9-.5a2 2 0 0 1 2.4 1.5l.5 1.8',
   tiles:'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18',
+  brick:'M3 5h18v14H3zM3 10h18M3 15h18M9 5v5M15 10v5M9 15v4M15 15v4',
   upload:'M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M17 8l-5-5-5 5M12 3v12',
   download:'M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M7 10l5 5 5-5M12 15V3',
   help:'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01',
@@ -635,7 +639,7 @@ function defTile(which,style){
     px[y*16+x]=col?(which==='wall'?(on?34:33):(on?36:35)):(on?2:1)}
   return col?{w:32,h:32,px:up2(px,16,16)}:{w:16,h:16,px}}
 /* the room: floor W×D voxels, walls H tall. Walls: 0 back (z=0), 1 right (x=W), 2 front (z=D), 3 left (x=0). */
-const ROOM={W:24,D:24,H:20};
+const ROOM={W:24,D:24,H:40};
 function vItem(key,o){const L=VLIB[key];return{id:uid(),name:L.n,cat:L.cat,wall:!!L.wall,flat:!!L.flat,vox:vlib(key),x:12,z:12,y:0,u:12,rot:0,wl:0,...o}}
 function defaultDecor(style){
   const tile=w=>{const t=defTile(w,style);return{w:t.w,h:t.h,px:encF(t.px)}};
@@ -730,7 +734,7 @@ async function connect(){
     S.habs=merge(S.habs,rh,'hab');S.sets=merge(S.sets,rs,'set');
     for(const s in STYLES){const r=rd[s],l=S.decor[s];if(r&&(r.upd||0)>(l.upd||0))S.decor[s]=r;else if(l.upd&&(!r||l.upd>(r.upd||0)))dirty.set(docKey('decor',s),{kind:'decor',obj:l})}
     unstoreAll();decorChanged(false);
-    if(rp&&(+rp.upd||0)>prefUpd){prefUpd=+rp.upd||0;Object.assign(CONF,sanConf(rp));applyConf();if(rp.style!==STYLE)applyStyle(rp.style);savePrefsLocal()}
+    if(rp&&(+rp.upd||0)>prefUpd){prefUpd=+rp.upd||0;Object.assign(CONF,sanConf(rp));applyConf();if(!CAMM)camLoad();if(rp.style!==STYLE)applyStyle(rp.style);savePrefsLocal()}
     else if(prefUpd&&(!rp||prefUpd>(+rp.upd||0)))dirty.set('prefs',{kind:'pref',obj:{id:'prefs',style:STYLE,upd:prefUpd,...CONF}});
     saveLocal();if(dirty.size)flush();setSync(true);
   }catch(e){setSync(false)}}
@@ -759,25 +763,22 @@ function runEval(){S.habs.forEach(h=>{const ev=evaluate(h);if(ev){persist('hab',
 const isNight=()=>{const hr=new Date().getHours();return hr>=21||hr<7};
 
 /* ---------- settings and sound ----------
-   Every sound is synthesized with Web Audio: short oscillator and noise blips for effects, and a slow generative pad with plucks for music.
+   Every sound is synthesized with Web Audio: short oscillator and noise blips.
    Browsers only allow audio after the first touch, so the context starts on the first pointerdown. */
 function saveConf(){const o={id:'prefs',style:STYLE,...CONF};persist('pref',o);prefUpd=o.upd;savePrefsLocal();applyConf()}
-function applyConf(){if(!AU)return;const t=AU.c.currentTime;AU.sfx.gain.setTargetAtTime(CONF.sfx?.5:0,t,.05);AU.mus.gain.setTargetAtTime(CONF.music?.22:0,t,.4);if(CONF.music)musicStart()}
-function renderConf(){$('#cfSfx').checked=CONF.sfx;$('#cfMusic').checked=CONF.music;$('#cfScale').value=CONF.scale;$('#cfScaleV').textContent=CONF.scale+'×'}
+function applyConf(){if(!AU)return;const t=AU.c.currentTime;AU.sfx.gain.setTargetAtTime(CONF.sfx?.5:0,t,.05)}
+function renderConf(){$('#cfSfx').checked=CONF.sfx;$('#cfScale').value=CONF.scale;$('#cfScaleV').textContent=CONF.scale+'×'}
 $('#cfSfx').addEventListener('change',e=>{CONF.sfx=e.target.checked;saveConf();sfx('tap')});
-$('#cfMusic').addEventListener('change',e=>{CONF.music=e.target.checked;saveConf()});
 $('#cfScale').addEventListener('input',e=>{CONF.scale=clamp(+e.target.value,1,3);$('#cfScaleV').textContent=CONF.scale+'×'});
 $('#cfScale').addEventListener('change',()=>saveConf());
 let AU=null;
 function auInit(){if(AU){if(AU.c.state==='suspended')AU.c.resume();return}const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
   const c=new C(),master=c.createGain();master.gain.value=.8;master.connect(c.destination);
   const sfxG=c.createGain();sfxG.connect(master);
-  const mus=c.createGain();mus.connect(master);const lp=c.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;lp.connect(mus);
-  const dl=c.createDelay(1),fb=c.createGain(),wet=c.createGain();dl.delayTime.value=.42;fb.gain.value=.38;wet.gain.value=.35;lp.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(wet);wet.connect(mus);
   const nb=c.createBuffer(1,c.sampleRate*.5,c.sampleRate),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
-  AU={c,sfx:sfxG,mus,lp,nb,next:0,bar:0};sfxG.gain.value=CONF.sfx?.5:0;mus.gain.value=0;applyConf()}
+  AU={c,sfx:sfxG,nb};sfxG.gain.value=CONF.sfx?.5:0;applyConf()}
 window.addEventListener('pointerdown',auInit,true);window.addEventListener('keydown',auInit,true);
-document.addEventListener('visibilitychange',()=>{if(!AU)return;if(document.hidden)AU.c.suspend();else{AU.c.resume();AU.next=0}});
+document.addEventListener('visibilitychange',()=>{if(!AU)return;if(document.hidden)AU.c.suspend();else AU.c.resume()});
 /* one note: frequency f (Hz, or [from,to] for a slide), start offset t, length d, waveform w, volume v */
 function tone(f,t=0,d=.12,w='square',v=.18,out){const c=AU.c,o=c.createOscillator(),g=c.createGain(),s=c.currentTime+t;o.type=w;
   if(Array.isArray(f)){o.frequency.setValueAtTime(f[0],s);o.frequency.exponentialRampToValueAtTime(f[1],s+d)}else o.frequency.value=f;
@@ -808,16 +809,6 @@ const SFX={
   turn:()=>{noise(0,.06,.12,1400);tone([350,500],0,.07,'triangle',.1)}};
 let sfxLast=0,sfxN=0;
 function sfx(k){if(!AU||!CONF.sfx||document.hidden)return;const now=performance.now();if(k==='pen'&&now-sfxLast<70)return;sfxLast=now;sfxN++;try{SFX[k]&&SFX[k]()}catch(e){}}
-/* music: a four-chord pad (Cmaj7, Am7, Fmaj7, G) with a few pentatonic plucks on top. At night it is slower, lower and darker. */
-const CHORDS=[[48,55,64,71],[45,52,60,67],[41,48,57,64],[43,50,59,62]],PENTA=[72,74,76,79,81,84];
-function musicStart(){if(!AU||AU.timer)return;AU.timer=setInterval(musicTick,250);musicTick()}
-function musicTick(){if(!AU||!CONF.music||document.hidden||AU.c.state!=='running')return;const c=AU.c,night=isNight(),len=night?9:6.5;
-  if(AU.next<c.currentTime)AU.next=c.currentTime+.1;if(AU.next>c.currentTime+1)return;
-  const s=AU.next-c.currentTime,ch=CHORDS[AU.bar%4],sh=night?-12:0;AU.lp.frequency.setTargetAtTime(night?700:1500,c.currentTime,2);
-  ch.forEach((m,i)=>{const o=c.createOscillator(),g=c.createGain(),t0=AU.next;o.type=i?'triangle':'sine';o.frequency.value=MN(m+sh+(i?0:0));o.detune.value=(Math.random()-.5)*8;
-    g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(.1,t0+len*.3);g.gain.linearRampToValueAtTime(.07,t0+len*.7);g.gain.linearRampToValueAtTime(0,t0+len+1.5);o.connect(g);g.connect(AU.lp);o.start(t0);o.stop(t0+len+1.6)});
-  const k=night?2:4;for(let i=0;i<k;i++)if(Math.random()<.6){const m=PENTA[Math.floor(Math.random()*PENTA.length)]+sh;tone(MN(m),s+(i+Math.random()*.5)*len/k,1.2,'sine',.09,AU.lp)}
-  AU.bar++;AU.next+=len}
 
 /* ---------- house (3D) ----------
    three.js comes from a CDN. The room is a floor and four walls; walls are drawn one-sided, so the ones between you and the room disappear.
@@ -827,9 +818,15 @@ const THREE_URL='https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.m
 let THREE=null;const T3=import(THREE_URL).then(m=>(THREE=m)).catch(()=>null);
 const hc=$('#house'),stage=$('#stage'),PXU=VP;
 const DEC=()=>S.decor[STYLE];
-const CAM={az:-.55,el:.55,zoom:1};
+/* the camera. CAMM: the Position camera tool is open. Outside it and Decorate, the camera stays where you saved it. */
+const CAM_DEF={az:-.785,el:.5,zoom:1.75,px:13.25,pz:-13.25},CAM={...CAM_DEF};let CAMM=false;
+function camLoad(){Object.assign(CAM,CAM_DEF,CONF.cam||{})}camLoad();
+const camFree=()=>EDIT||CAMM;
+/* move what the camera looks at so the room follows the finger (dx, dy in screen pixels) */
+function camPan(dx,dy){const w=stage.clientWidth||1,h=stage.clientHeight||1,a=w/h,S0=25/CAM.zoom,hh=a>=1?S0:S0/a,k=2*hh/h,ca=Math.cos(CAM.az),sa=Math.sin(CAM.az),f=k/Math.max(.3,Math.sin(CAM.el));
+  CAM.px=clamp(CAM.px-ca*dx*k-sa*dy*f,-24,24);CAM.pz=clamp(CAM.pz+sa*dx*k-ca*dy*f,-24,24)}
 const WALL_ROT=[0,3,2,1],WALL_N=[[0,0,1],[-1,0,0],[0,0,-1],[1,0,0]],wallLen=k=>k%2?ROOM.D:ROOM.W;
-/* HMODE: which pieces Edit house works on, 'furniture' or 'build' */
+/* HMODE: which pieces Decorate works on, 'furniture' or 'build' */
 let R3=null,SC=3,decorV=0,HMODE='furniture';
 function decorChanged(save=true){decorV++;if(save)persist('decor',DEC())}
 function sizeHouse(){if(!R3)return;const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;SC=Math.max(1,Math.round(Math.min(w,h)/300));R3.r.setPixelRatio(1/SC);R3.r.setSize(w,h)}
@@ -993,7 +990,7 @@ function syncRoom(){const d=DEC();
   for(const it of d.items)itemObj(it);for(const l of d.levels||[])levelObj(l)}
 function placeCam(){const c=R3.cam,w=stage.clientWidth||1,h=stage.clientHeight||1,a=w/h,S0=25/CAM.zoom;
   const hw=a>=1?S0*a:S0,hh=a>=1?S0:S0/a;c.left=-hw;c.right=hw;c.top=hh;c.bottom=-hh;c.updateProjectionMatrix();
-  const tx=ROOM.W/2,ty=ROOM.H*.28,tz=ROOM.D/2,dd=140;c.position.set(tx+dd*Math.cos(CAM.el)*Math.sin(CAM.az),ty+dd*Math.sin(CAM.el),tz+dd*Math.cos(CAM.el)*Math.cos(CAM.az));c.lookAt(tx,ty,tz)}
+  const tx=ROOM.W/2+CAM.px,ty=10,tz=ROOM.D/2+CAM.pz,dd=140;c.position.set(tx+dd*Math.cos(CAM.el)*Math.sin(CAM.az),ty+dd*Math.sin(CAM.el),tz+dd*Math.cos(CAM.el)*Math.cos(CAM.az));c.lookAt(tx,ty,tz)}
 /* a wall faces you when the camera is on the room side of it */
 const wallShown=k=>{const n=WALL_N[k];return n[0]*Math.sin(CAM.az)+n[2]*Math.cos(CAM.az)>0};
 function habObj(h){let o=R3.habs.get(h.id);if(o)return o;const T=THREE;
@@ -1028,11 +1025,11 @@ function hatchDue(now){S.habs.forEach(h=>{if(h.stage===0&&now>=h.hatchAt){h.stag
 let hintT=null;
 function renderBar(){
   document.body.classList.toggle('edit',EDIT);
-  $('#editBar').hidden=!EDIT;$('#modeSeg').hidden=!EDIT;$('#menuBtn').hidden=EDIT;$('#hint').hidden=true;
+  $('#editBar').hidden=!EDIT;$('#modeSeg').hidden=!EDIT;$('#menuBtn').hidden=EDIT||CAMM;$('#camBar').hidden=!CAMM;$('#hint').hidden=!CAMM;if(CAMM)$('#hint').textContent=matchMedia('(hover:hover) and (pointer:fine)').matches?'Drag to turn. Scroll to zoom. Hold the scroll wheel (or right button) and drag to slide the view.':'Drag to turn. Pinch to zoom. Move two fingers to slide the view.';$('#hint').classList.toggle('top',CAMM);
   $('#rotBtn').hidden=!(EDIT&&sel&&((sel.it&&!sel.it.wall)||sel.lv));
   document.querySelectorAll('#modeSeg .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===HMODE));
   $('#storeZone').lastChild.textContent=HMODE==='build'&&sel&&sel.lv?' Drop here to remove the block':' Drop here to put it back in your collection';
-  $('#begin').hidden=EDIT||S.habs.length>0}
+  $('#begin').hidden=EDIT||CAMM||S.habs.length>0}
 /* picking */
 function rayAt(cx,cy){const r=hc.getBoundingClientRect();R3.ray.setFromCamera({x:(cx-r.left)/r.width*2-1,y:-((cy-r.top)/r.height)*2+1},R3.cam);return R3.ray}
 /* the first thing you can stand on under the pointer: floor, a level or a floor/stairs piece (voxel units) */
@@ -1052,12 +1049,12 @@ function hitTest(cx,cy){if(!R3)return null;const ray=rayAt(cx,cy),objs=[],build=
     if(o===R3.floor)return{type:build?'floor':'none',p:x.point};
     return{type:build?'wall':'none',k:o.userData.k,p:x.point}}
   return null}
-/* touch: one finger turns the room (or drags a piece in Edit house), two fingers pinch to zoom and twist to turn */
+/* touch: one finger turns the room (or drags a piece in Decorate), two fingers pinch to zoom and twist to turn */
 let pd=null;const HP=new Map();let lastTap=null,tapT=null;
 const hpArr=()=>[...HP.values()],hpDist=()=>{const a=hpArr();return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1},hpAng=()=>{const a=hpArr();return Math.atan2(a[1].y-a[0].y,a[1].x-a[0].x)},hpMid=()=>{const a=hpArr();return[(a[0].x+a[1].x)/2,(a[0].y+a[1].y)/2]};
 const alongOf=(p,k)=>k%2?p.z:p.x;
 hc.addEventListener('pointerdown',e=>{if(!R3)return;e.preventDefault();hc.setPointerCapture(e.pointerId);HP.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(HP.size===2){if(pd&&pd.mode==='drag'){decorChanged()}pd={mode:'pinch',d0:hpDist(),a0:hpAng(),z0:CAM.zoom,az0:CAM.az,el0:CAM.el,m0:hpMid()};$('#storeZone').classList.remove('on','hot');return}
+  if(HP.size===2){if(pd&&pd.mode==='drag'){decorChanged()}pd={mode:'pinch',d0:hpDist(),a0:hpAng(),z0:CAM.zoom,az0:CAM.az,el0:CAM.el,m0:hpMid(),lm:hpMid()};$('#storeZone').classList.remove('on','hot');return}
   if(HP.size>2)return;
   const hit=hitTest(e.clientX,e.clientY);pd={mode:'tap',x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,hit,moved:false,btn:e.pointerType==='mouse'&&e.button!==0};
   if(EDIT&&hit&&hit.type==='item'&&!pd.btn){const it=hit.it;sel={it};
@@ -1065,9 +1062,9 @@ hc.addEventListener('pointerdown',e=>{if(!R3)return;e.preventDefault();hc.setPoi
   else if(EDIT&&hit&&hit.type==='level'&&!pd.btn){const l=hit.lv;sel={lv:l};pd.off=[l.x-hit.p.x,l.z-hit.p.z]}
   else sel=null;renderBar()});
 hc.addEventListener('pointermove',e=>{const q=HP.get(e.pointerId);if(!q||!pd)return;q.x=e.clientX;q.y=e.clientY;
-  if(pd.mode==='pinch'){if(HP.size<2)return;CAM.zoom=clamp(pd.z0*hpDist()/pd.d0,.6,3.5);CAM.az=pd.az0-(hpAng()-pd.a0);const m=hpMid();CAM.el=clamp(pd.el0+(m[1]-pd.m0[1])*.005,.15,1.45);return}
+  if(pd.mode==='pinch'){if(HP.size<2||!camFree())return;CAM.zoom=clamp(pd.z0*hpDist()/pd.d0,.6,3.5);CAM.az=pd.az0-(hpAng()-pd.a0);const m=hpMid();if(CAMM){camPan(m[0]-pd.lm[0],m[1]-pd.lm[1]);pd.lm=m}else CAM.el=clamp(pd.el0+(m[1]-pd.m0[1])*.005,.15,1.45);return}
   if(!pd.moved){if(Math.hypot(e.clientX-pd.x,e.clientY-pd.y)<8)return;pd.moved=true;pd.mode=EDIT&&pd.hit&&(pd.hit.type==='item'||pd.hit.type==='level')&&!pd.btn?'drag':'orbit';if(pd.mode==='drag'){sfx('pick');renderBar()}}
-  if(pd.mode==='orbit'){CAM.az-=(e.clientX-pd.lx)*.009;CAM.el=clamp(CAM.el+(e.clientY-pd.ly)*.006,.15,1.45);pd.lx=e.clientX;pd.ly=e.clientY;return}
+  if(pd.mode==='orbit'){if(!camFree())return;if(pd.btn||(CAMM&&e.shiftKey)){camPan(e.clientX-pd.lx,e.clientY-pd.ly);pd.lx=e.clientX;pd.ly=e.clientY;return}CAM.az-=(e.clientX-pd.lx)*.009;CAM.el=clamp(CAM.el+(e.clientY-pd.ly)*.006,.15,1.45);pd.lx=e.clientX;pd.ly=e.clientY;return}
   if(pd.mode==='drag'){
     if(pd.hit.type==='level')dragLevel(pd.hit.lv,e);
     else{const it=pd.hit.it;
@@ -1091,19 +1088,17 @@ function hEnd(e){if(!HP.has(e.pointerId))return;HP.delete(e.pointerId);const p=p
     else{decorChanged();sfx('drop')}return}
   if(p.moved)return;
   const hit=p.hit;
+  if(CAMM)return;
   if(!EDIT){const now=performance.now();
     if(lastTap&&now-lastTap.t<320&&Math.hypot(p.x-lastTap.x,p.y-lastTap.y)<40){clearTimeout(tapT);lastTap=null;const s=surfaceAt(p.x,p.y);if(s)callAll(s.p);return}
     lastTap={t:now,x:p.x,y:p.y};clearTimeout(tapT);if(hit&&hit.type==='hab'){sfx('tap');const id=hit.h.id;tapT=setTimeout(()=>openDetail(id),300)}return}
   if(!hit||p.btn||hit.type==='none')return;
   if(hit.type==='level'){openBlock(hit.lv);return}
-  sfx('tap');
-  if(hit.type==='hab'){const h=hit.h;edOpen({kind:'critter',fr:habFr(h).fr,w:habFr(h).w,h:habFr(h).h,name:`${h.name}'s look`,src:{kind:'hab',id:h.id},link:{type:'hab',id:h.id},st:h.stage,from:'house'})}
-  else if(hit.type==='item'){const it=hit.it;edOpen({kind:'item',vox:openVox(it.vox),cat:it.cat,wall:it.wall,flat:it.flat,name:it.name,src:{kind:'house'},link:{type:'item',id:it.id,style:STYLE},from:'house'})}
-  else{const w=hit.type==='wall'?'wall':'floor',t=DEC()[w];edOpen({kind:'tile',fr:[decF(t.px,t.w*t.h)],w:t.w,h:t.h,name:w==='wall'?'Wall':'Floor',src:{kind:'house'},link:{type:w,style:STYLE},from:'house'})}
-  sel=null;go('editor')}
+}
 hc.addEventListener('pointerup',hEnd);hc.addEventListener('pointercancel',hEnd);
 hc.addEventListener('contextmenu',e=>e.preventDefault());
-hc.addEventListener('wheel',e=>{e.preventDefault();CAM.zoom=clamp(CAM.zoom*Math.exp(-e.deltaY*.0015),.6,3.5)},{passive:false});
+hc.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});
+hc.addEventListener('wheel',e=>{e.preventDefault();if(!camFree())return;CAM.zoom=clamp(CAM.zoom*Math.exp(-e.deltaY*.0015),.6,3.5)},{passive:false});
 hc.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 /* floor block sheet: size, height and pattern of a level block */
 let blk=null;
@@ -1155,7 +1150,7 @@ $('#loadFile').addEventListener('change',async e=>{const f=e.target.files[0];e.t
 function applyLoad(){const r=LOADED;if(!r)return;LOADED=null;
   const keepH=new Set(r.habs.map(h=>h.id)),keepS=new Set(r.sets.map(t=>t.id));
   S.habs.filter(h=>!keepH.has(h.id)).forEach(h=>persist('hab',h,true));S.sets.filter(t=>!keepS.has(t.id)).forEach(t=>persist('set',t,true));
-  S.habs=r.habs;S.sets=r.sets;S.decor=r.decor;unstoreAll();if(r.settings){Object.assign(CONF,r.settings);saveConf()}
+  S.habs=r.habs;S.sets=r.sets;S.decor=r.decor;unstoreAll();if(r.settings){Object.assign(CONF,r.settings);saveConf();camLoad()}
   for(const k in A)delete A[k];FC.clear();sel=null;EDIT=false;
   S.habs.forEach(h=>persist('hab',h));S.sets.forEach(t=>persist('set',t));for(const st in STYLES)persist('decor',S.decor[st]);
   decorChanged(false);runEval();renderBar();closeOv('ovL');closeOv('ovSet');toast('Game loaded.')}
@@ -1267,7 +1262,7 @@ const curI=()=>ED.kind==='critter'?FI(ED.st,ED.an,ED.f):0;
 const targets=()=>ED.kind==='critter'&&ED.both?[FI(ED.st,ED.an,0),FI(ED.st,ED.an,1)]:[curI()];
 document.querySelectorAll('[data-ico]').forEach(b=>b.innerHTML=svg(b.dataset.ico));
 function edOpen(o){
-  if(o.kind==='item'){ED.vox=o.vox||newVox();ED.wall=!!o.wall||WALLCAT(okCat(o.cat));o={...o,fr:[new Uint8Array(4)],w:2,h:2}}
+  if(o.kind==='item'){ED.vox=centerVox(o.vox||newVox());EVC.tx=EVC.ty=EVC.tz=0;ED.wall=!!o.wall||WALLCAT(okCat(o.cat));o={...o,fr:[new Uint8Array(4)],w:2,h:2}}
   ED.kind=o.kind;ED.cat=okCat(o.cat);ED.fr=o.fr.map(u=>u.slice());ED.w=o.w||Math.round(Math.sqrt(o.fr[0].length));ED.h=o.h||ED.w;ED.n=ED.w;ED.name=o.name;ED.src=o.src||{kind:'new'};ED.link=o.link||null;ED.flat=!!o.flat;ED.from=o.from||ED.from;
   ED.undo=[];ED.redo=[];ED.dirty=false;ED.f=0;ED.playing=false;ED.moveSnap=null;if(o.st!=null)ED.st=o.st;if(ED.kind!=='critter'){ED.st=1;ED.an=0}if(ED.st===0)ED.an=0;
   ED.style=ED.link&&ED.link.style?ED.link.style:o.style||STYLE;
@@ -1298,7 +1293,7 @@ function renderEd(){
   $('#bFrame').textContent=String(ED.f+1);$('#bFrame').setAttribute('aria-label',`Layer ${ED.f+1}. Tap to switch`);
   $('#bPlay').innerHTML=svg(ED.playing?'pause':'play');$('#bPlay').setAttribute('aria-label',ED.playing?'Pause':'Play animation');
   $('#bBoth').setAttribute('aria-pressed',ED.both);
-  if($('#ddAct').classList.contains('on'))renderActions();if($('#ddLayer').classList.contains('on'))renderLayers();if($('#ddCol').classList.contains('on'))renderSwatches();drawEV()}
+  if($('#ddAct').classList.contains('on')){if(CT.t)renderColTool();else renderActions()}if($('#ddLayer').classList.contains('on'))renderLayers();if($('#ddCol').classList.contains('on'))renderSwatches();drawEV()}
 let clipOn=false;
 /* view */
 function fitView(){const r=ec.getBoundingClientRect();if(!r.width)return;const z=Math.max(.5,Math.min((r.width-32)/ED.w,(r.height-150)/ED.h));ED.zoom=z>=1?Math.floor(z):z;ED.panX=(r.width-ED.w*ED.zoom)/2;ED.panY=Math.max(30,(r.height-110-ED.h*ED.zoom)/2+20);ED.needFit=false}
@@ -1339,8 +1334,8 @@ function op(fn){pushUndo(targets().map(i=>{const b=ED.fr[i].slice();ED.fr[i]=fn(
 function goTo(i){if(ED.kind!=='critter')return;ED.st=Math.floor(i/12);ED.an=Math.floor(i/2)%6;ED.f=i%2}
 let flashT=null;function flash(m){const f=$('#eFlash');f.textContent=m;f.classList.add('on');clearTimeout(flashT);flashT=setTimeout(()=>f.classList.remove('on'),900)}
 function voxApply(x){if(x instanceof Uint8Array)ED.vox.occ=x.slice();else ED.vox=cloneVox(x);voxV++}
-function undo(){const e=ED.undo.pop();if(!e){flash('Nothing to undo');return}if(e[0].vox)voxApply(e[0].b);else{e.forEach(o=>ED.fr[o.i]=o.b.slice());goTo(e[0].i)}ED.redo.push(e);markDirty();renderEd();drawEd();sfx('undo');flash('Undo')}
-function redo(){const e=ED.redo.pop();if(!e){flash('Nothing to redo');return}if(e[0].vox)voxApply(e[0].a);else{e.forEach(o=>ED.fr[o.i]=o.a.slice());goTo(e[0].i)}ED.undo.push(e);markDirty();renderEd();drawEd();sfx('redo');flash('Redo')}
+function undo(){const e=ED.undo.pop();if(!e){flash('Nothing to undo');return}if(e[0].vox)voxApply(e[0].b);else{e.forEach(o=>ED.fr[o.i]=o.b.slice());if(!e.some(o=>o.i===curI()))goTo(e[0].i)}ED.redo.push(e);markDirty();if(CT.t==='hue'){hueStart();CT.hue=0}renderEd();drawEd();sfx('undo');flash('Undo')}
+function redo(){const e=ED.redo.pop();if(!e){flash('Nothing to redo');return}if(e[0].vox)voxApply(e[0].a);else{e.forEach(o=>ED.fr[o.i]=o.a.slice());if(!e.some(o=>o.i===curI()))goTo(e[0].i)}ED.undo.push(e);markDirty();if(CT.t==='hue'){hueStart();CT.hue=0}renderEd();drawEd();sfx('redo');flash('Redo')}
 /* gestures */
 const PTS=new Map();let GS=null,spaceDown=false;
 const cellOf=(cx,cy)=>{const r=ec.getBoundingClientRect();return[Math.floor((cx-r.left-ED.panX)/ED.zoom),Math.floor((cy-r.top-ED.panY)/ED.zoom)]};
@@ -1488,9 +1483,14 @@ bCol.addEventListener('pointerup',e=>{if(!cdrop)return;const c=cdrop;cdrop=null;
   const[i,j]=cellOf(e.clientX,e.clientY);if(!inArt(i,j))return;const k=curI(),b=ED.fr[k].slice();flood(ED.fr[k],i,j,ED.col);pushUndo([{i:k,b,a:ED.fr[k].slice()}]);drawEd()});
 bCol.addEventListener('pointercancel',()=>{cdrop=null;$('#dropDot').style.display='none'});
 /* ---------- voxel view (editing furniture) ----------
-   One finger: pencil adds a voxel on the face you touch (or on the floor grid), eraser removes, move slides the whole piece.
-   Two fingers: twist or drag sideways to turn, pinch to zoom, up and down to tilt. A quick two-finger tap undoes. */
-const ev=$('#ev');let EV=null,voxV=0;const EVC={az:-.6,el:.55,zoom:1};
+   One finger: a tap with the pencil adds one voxel on the face you touch (or on the floor grid), a tap with the eraser removes one.
+   Dragging turns the camera around the piece. With the move tool, dragging slides the whole piece.
+   Two fingers: drag to slide the view, pinch to zoom, twist to turn. A quick two-finger tap undoes.
+   Mouse: drag to turn, right- or middle-drag (or Space) to slide, wheel to zoom. */
+const ev=$('#ev');let EV=null,voxV=0;const EVC={az:-.6,el:.55,zoom:1,tx:0,ty:0,tz:0};
+/* slide the view so the piece follows the finger (dx, dy in screen pixels) */
+function evPan(dx,dy){const r=ev.getBoundingClientRect(),a=(r.width||1)/(r.height||1),S0=13/EVC.zoom,hh=a>=1?S0:S0/a,k=2*hh/(r.height||1),ca=Math.cos(EVC.az),sa=Math.sin(EVC.az),ce=Math.cos(EVC.el),se=Math.sin(EVC.el);
+  EVC.tx=clamp(EVC.tx-ca*dx*k-se*sa*dy*k,-16,16);EVC.ty=clamp(EVC.ty+ce*dy*k,-16,16);EVC.tz=clamp(EVC.tz+sa*dx*k-se*ca*dy*k,-16,16)}
 async function initEV(){if(EV)return EV;const T=await T3;if(!T||EV)return EV;
   const r=new T.WebGLRenderer({canvas:ev,antialias:true});r.setClearColor('#0b1524');
   const sc=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,500);
@@ -1505,13 +1505,15 @@ function drawEV(){if(!EV||!isVox()||document.body.dataset.view!=='editor')return
   if(EV.key!==voxV){EV.key=voxV;if(EV.mesh){EV.sc.remove(EV.mesh);disposeMesh(EV.mesh)}EV.mesh=voxMesh(ED.vox,true);if(EV.mesh)EV.sc.add(EV.mesh)}
   const c=EV.cam,r=ev.getBoundingClientRect(),a=(r.width||1)/(r.height||1),S0=13/EVC.zoom,hw=a>=1?S0*a:S0,hh=a>=1?S0:S0/a;
   c.left=-hw;c.right=hw;c.top=hh;c.bottom=-hh;c.updateProjectionMatrix();
-  const d=100;c.position.set(8+d*Math.cos(EVC.el)*Math.sin(EVC.az),4+d*Math.sin(EVC.el),8+d*Math.cos(EVC.el)*Math.cos(EVC.az));c.lookAt(8,4,8);
+  const d=100,X=8+EVC.tx,Y=4+EVC.ty,Z=8+EVC.tz;c.position.set(X+d*Math.cos(EVC.el)*Math.sin(EVC.az),Y+d*Math.sin(EVC.el),Z+d*Math.cos(EVC.el)*Math.cos(EVC.az));c.lookAt(X,Y,Z);
   EV.r.render(EV.sc,c)}
 function evPick(cx,cy){const T=EV.T,r=ev.getBoundingClientRect();EV.ray.setFromCamera({x:(cx-r.left)/r.width*2-1,y:-((cy-r.top)/r.height)*2+1},EV.cam);
   if(EV.mesh){const h=EV.ray.intersectObject(EV.mesh,false)[0];if(h){const[x,y,z,d]=EV.mesh.userData.faces[Math.floor(h.faceIndex/2)];return{v:[x,y,z],d}}}
   const p=new T.Vector3();if(EV.ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),p)){const x=Math.floor(p.x),z=Math.floor(p.z);if(inV(x,0,z))return{ground:[x,0,z]}}
   return null}
 const addTarget=h=>h?h.ground||[h.v[0]+DIRS[h.d][0],h.v[1]+DIRS[h.d][1],h.v[2]+DIRS[h.d][2]]:null;
+/* move a piece to the middle of the grid (x and z), keeping it on the floor it stands on */
+function centerVox(m){const b=voxBox(m);if(!b)return m;const dx=Math.floor((VG-b.sx)/2)-b.x0,dz=Math.floor((VG-b.sz)/2)-b.z0;return dx||dz?shiftVox(m,dx,0,dz):m}
 function shiftVox(m,dx,dy,dz){const o=newVox();for(let z=0;z<VG;z++)for(let y=0;y<VG;y++)for(let x=0;x<VG;x++){const v=vi(x,y,z);if(!m.occ[v])continue;const X=x+dx,Y=y+dy,Z=z+dz;if(!inV(X,Y,Z))continue;const w=vi(X,Y,Z);o.occ[w]=1;for(let d=0;d<6;d++)o.tex[d].set(m.tex[d].subarray(v*16,v*16+16),w*16)}return o}
 function voxAct(cx,cy){const h=evPick(cx,cy);if(!h)return;
   if(EG.mode==='pen'){if(h.v&&EG.added.has(vi(...h.v)))return;const t=addTarget(h);if(!t||!inV(...t))return;const v=vi(...t);if(ED.vox.occ[v])return;ED.vox.occ[v]=1;EG.added.add(v);sfx('pop')}
@@ -1529,28 +1531,32 @@ function endVox(){const g=EG;EG=null;if(!g)return;
   else if(g.mode==='move'&&(g.s[0]||g.s[1]||g.s[2]))voxPushUndo({vox:1,b:g.snap,a:cloneVox(ED.vox)})}
 ev.addEventListener('pointerdown',e=>{e.preventDefault();ev.setPointerCapture(e.pointerId);closeDrops();EP.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!EV)return;
   if(EP.size===2){if(EG&&EG.mode!=='pinch'){if(EG.mode==='move'||performance.now()-EG.t0>250)endVox();else{if(EG.before){ED.vox.occ=EG.before;voxV++}EG=null}}
-    EG={mode:'pinch',t0:performance.now(),d0:epDist(),a0:epAng(),z0:EVC.zoom,az0:EVC.az,el0:EVC.el,m0:epMid(),mv:0};return}
+    EG={mode:'pinch',t0:performance.now(),d0:epDist(),a0:epAng(),z0:EVC.zoom,az0:EVC.az,m0:epMid(),lm:epMid(),mv:0};return}
   if(EP.size>2)return;
-  if(e.pointerType==='mouse'&&(e.button!==0||spaceDown)){EG={mode:'orbit',lx:e.clientX,ly:e.clientY};return}
-  EG={mode:ED.tool,t0:performance.now(),x0:e.clientX,y0:e.clientY,before:ED.vox.occ.slice(),added:new Set()};
-  if(ED.tool==='move'){EG.snap=cloneVox(ED.vox);EG.box=voxBox(ED.vox);EG.ax=axisPx();EG.s=[0,0,0]}else voxAct(e.clientX,e.clientY)});
+  if(e.pointerType==='mouse'&&(e.button!==0||spaceDown)){if(e.button===1)e.preventDefault();EG={mode:'pan',lx:e.clientX,ly:e.clientY};return}
+  if(ED.tool==='move'){EG={mode:'move',t0:performance.now(),x0:e.clientX,y0:e.clientY,snap:cloneVox(ED.vox),box:voxBox(ED.vox),ax:axisPx(),s:[0,0,0]};return}
+  EG={mode:'tap',t0:performance.now(),x0:e.clientX,y0:e.clientY,lx:e.clientX,ly:e.clientY,moved:false}});
 ev.addEventListener('pointermove',e=>{const q=EP.get(e.pointerId);if(q){q.x=e.clientX;q.y=e.clientY}
   if(!EG){if(e.pointerType==='mouse')voxHover(e.clientX,e.clientY);return}
   if(EG.mode==='pinch'){if(EP.size<2)return;const m=epMid();EG.mv=Math.max(EG.mv,Math.hypot(m[0]-EG.m0[0],m[1]-EG.m0[1]),Math.abs(epDist()-EG.d0));
-    EVC.zoom=clamp(EG.z0*epDist()/EG.d0,.4,4);EVC.az=EG.az0-(epAng()-EG.a0)-(m[0]-EG.m0[0])*.01;EVC.el=clamp(EG.el0+(m[1]-EG.m0[1])*.006,-.3,1.5);drawEV();return}
+    EVC.zoom=clamp(EG.z0*epDist()/EG.d0,.4,4);EVC.az=EG.az0-(epAng()-EG.a0);evPan(m[0]-EG.lm[0],m[1]-EG.lm[1]);EG.lm=m;drawEV();return}
+  if(EG.mode==='pan'){evPan(e.clientX-EG.lx,e.clientY-EG.ly);EG.lx=e.clientX;EG.ly=e.clientY;drawEV();return}
+  if(EG.mode==='tap'){if(!EG.moved){if(Math.hypot(e.clientX-EG.x0,e.clientY-EG.y0)<8){voxHover(e.clientX,e.clientY);return}EG.moved=true;EV.hov.visible=false}EG.mode='orbit'}
   if(EG.mode==='orbit'){EVC.az-=(e.clientX-EG.lx)*.01;EVC.el=clamp(EVC.el+(e.clientY-EG.ly)*.006,-.3,1.5);EG.lx=e.clientX;EG.ly=e.clientY;drawEV();return}
   if(EG.mode==='move'){const dx=e.clientX-EG.x0,dy=e.clientY-EG.y0,b=EG.box;if(!b)return;let best=0,bs=0;
     EG.ax.forEach((a,k)=>{const l2=a[0]*a[0]+a[1]*a[1];if(l2<4)return;const s=(dx*a[0]+dy*a[1])/l2,score=Math.abs(dx*a[0]+dy*a[1])/Math.sqrt(l2);if(score>bs){bs=score;best=k}});
     const a=EG.ax[best],l2=a[0]*a[0]+a[1]*a[1],st=[0,0,0],lo=[-b.x0,-b.y0,-b.z0],hi=[15-b.x1,15-b.y1,15-b.z1];st[best]=clamp(Math.round((dx*a[0]+dy*a[1])/(l2||1)),lo[best],hi[best]);
-    if(st.join()!==EG.s.join()){EG.s=st;ED.vox=shiftVox(EG.snap,...st);voxV++;drawEV()}return}
-  voxHover(e.clientX,e.clientY);voxAct(e.clientX,e.clientY)});
+    if(st.join()!==EG.s.join()){EG.s=st;ED.vox=shiftVox(EG.snap,...st);voxV++;drawEV()}return}});
 function evEnd(e){if(!EP.has(e.pointerId))return;EP.delete(e.pointerId);if(!EG)return;
   if(EG.mode==='pinch'){if(EP.size)return;const g=EG;EG=null;if(e.type!=='pointercancel'&&performance.now()-g.t0<300&&g.mv<14)undo();return}
+  if(EG.mode==='tap'){EG=null;if(e.type==='pointercancel'||(ED.tool!=='pen'&&ED.tool!=='erase'))return;
+    /* a tap: add or remove one voxel */
+    EG={mode:ED.tool,before:ED.vox.occ.slice(),added:new Set()};voxAct(e.clientX,e.clientY);endVox();if(e.pointerType==='mouse')voxHover(e.clientX,e.clientY);drawEV();return}
   if(e.type==='pointercancel'&&EG.before&&EG.mode!=='move'){ED.vox.occ=EG.before;voxV++;EG=null;drawEV();return}
   endVox();drawEV()}
 ev.addEventListener('pointerup',evEnd);ev.addEventListener('pointercancel',evEnd);
 ev.addEventListener('pointerleave',()=>{if(EV&&!EG){EV.hov.visible=false;drawEV()}});
-ev.addEventListener('contextmenu',e=>e.preventDefault());ev.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+ev.addEventListener('mousedown',e=>{if(e.button===1)e.preventDefault()});ev.addEventListener('contextmenu',e=>e.preventDefault());ev.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 ev.addEventListener('wheel',e=>{e.preventDefault();EVC.zoom=clamp(EVC.zoom*Math.exp(-e.deltaY*.0015),.4,4);drawEV()},{passive:false});
 /* views: the 3D object, or one side painted as a flat picture */
 function setView(v){if(ED.kind!=='item')return;
@@ -1561,7 +1567,7 @@ const MKC=new WeakMap();function maskCv(){const P=ED.side;let c=MKC.get(P);if(c)
 
 /* tools, drop-downs */
 function setTool(t){if(t==='move'&&ED.tool!=='move')ED.moveSnap={idx:targets(),snap:targets().map(k=>ED.fr[k].slice())};ED.tool=t;clipOn=false;renderEd()}
-function closeDrops(){document.querySelectorAll('#vEditor .dd.on').forEach(d=>d.classList.remove('on'));['bAct','bLayer','bCol'].forEach(id=>$('#'+id).setAttribute('aria-expanded','false'))}
+function closeDrops(){CT.base=null;CT.t=null;document.querySelectorAll('#vEditor .dd.on').forEach(d=>d.classList.remove('on'));['bAct','bLayer','bCol'].forEach(id=>$('#'+id).setAttribute('aria-expanded','false'))}
 function toggleDrop(id){const d=$('#'+id),on=!d.classList.contains('on');closeDrops();if(!on)return;
   if(id==='ddAct')renderActions();else if(id==='ddLayer'){ED.ddStage=ED.st;renderLayers()}else renderColors();
   d.classList.add('on');$({ddAct:'#bAct',ddLayer:'#bLayer',ddCol:'#bCol'}[id]).setAttribute('aria-expanded','true')}
@@ -1570,10 +1576,21 @@ function usedColors(){const cnt=new Map();for(const u of ED.fr)for(let i=0;i<u.l
   const byHex=new Map();for(const[v,c]of cnt){const h=PAL[v];const o=byHex.get(h);if(o)o.c+=c;else byHex.set(h,{v,c})}
   let list=[...byHex.values()].sort((p,q)=>q.c-p.c).map(o=>o.v);
   if(ED.col&&!list.some(v=>PAL[v]===PAL[ED.col]))list=[ED.col,...list];return list.slice(0,20)}
+const swBtn=k=>`<button class="sw" style="background:${PAL[k]}" data-act="pickCol" data-c="${k}" aria-label="Colour ${PAL[k]}" aria-pressed="${PAL[ED.col]===PAL[k]}"></button>`;
 function renderSwatches(){const box=$('#cSw');if(!box)return;const list=usedColors();
-  box.innerHTML=list.length?list.map(k=>`<button class="sw" style="background:${PAL[k]}" data-act="pickCol" data-c="${k}" aria-label="Colour ${PAL[k]}" aria-pressed="${PAL[ED.col]===PAL[k]}"></button>`).join(''):'<p class="meta" style="grid-column:1/-1">Colours you draw with show up here.</p>'}
+  box.innerHTML=list.length?list.map(swBtn).join(''):'<p class="meta" style="grid-column:1/-1">Colours you draw with show up here.</p>';
+  const hb=$('#cHouse');if(hb){const hl=houseColors();hb.innerHTML=hl.length?hl.map(swBtn).join(''):'<p class="meta" style="grid-column:1/-1">No colours in your house yet.</p>'}}
+/* every colour in the house: habitlings, furniture, walls, floor and floor blocks. Greys first (dark to light), then by hue. */
+let HCOL=null,hcolK='';
+function houseColors(){const d=DEC(),k=decorV+'|'+S.habs.map(h=>h.id+':'+h.sv).join();if(HCOL&&hcolK===k)return HCOL;hcolK=k;
+  const seen=new Map(),add=u=>{if(!u)return;for(let i=0;i<u.length;i++){const v=u[i];if(v&&!seen.has(PAL[v]))seen.set(PAL[v],v)}};
+  for(const h of S.habs)habFr(h).fr.forEach(add);
+  for(const it of d.items){const m=decVox(it.vox);if(m)m.tex.forEach(add)}
+  for(const t of[d.wall,d.floor,...(d.levels||[]).map(l=>l.pat)])if(t)add(decF(t.px,t.w*t.h));
+  const key=v=>{const[h,s,b]=hexHSV(PAL[v]);return s<.15||b<.08?[0,0,b]:[1,Math.round(h/15),b]};
+  return HCOL=[...seen.values()].sort((p,q)=>{const a=key(p),b=key(q);return a[0]-b[0]||a[1]-b[1]||a[2]-b[2]})}
 function renderColors(){
-  $('#ddCol').innerHTML=`<h3>Colour</h3><canvas id="cWheel" class="cwheel" aria-label="Colour wheel. Drag the ring for hue and the square for shade."></canvas><div class="cpal" id="cSw"></div>`;
+  $('#ddCol').innerHTML=`<h3>Colour</h3><canvas id="cWheel" class="cwheel" aria-label="Colour wheel. Drag the ring for hue and the square for shade."></canvas><div class="cpal" id="cSw"></div><h3>In your house</h3><div class="cpal hpal" id="cHouse"></div>`;
   WH.hsv=hexHSV(PAL[ED.col]||PAL[2]);drawWheel();renderSwatches()}
 const WH={hsv:[0,0,1],drag:null};
 const WS=220,WR=110,WI=88,WQ=Math.floor(WI*Math.SQRT2)-6;
@@ -1615,7 +1632,8 @@ function renderActions(){
   const dd=$('#ddAct'),k=ED.kind,mx=MAXW(ED.style),my=MAXH(ED.style);
   let h=`<div class="ahead"><h3>Actions</h3><div class="row"><button class="ib" data-act="share" aria-label="Share" title="Share">${svg('share')}</button><button class="ib" data-act="download" aria-label="Download image" title="Download image">${svg('download')}</button><button class="ib" data-act="help" aria-label="Help" title="Help">${svg('help')}</button></div></div>
   <label class="f">Name<input type="text" id="eName" maxlength="30"></label>
-  <div class="row"><button class="b y" data-act="save">Save</button><button class="b" data-act="saveCopy">Save as a copy</button><button class="b" data-act="open">Collection…</button></div>`;
+  <div class="row"><button class="b y" data-act="save">Save</button><button class="b" data-act="saveCopy">Save as a copy</button><button class="b" data-act="open">Collection…</button></div>
+  <div class="sect"><b>Colours</b><div class="row"><button class="b" data-act="colTool" data-t="replace">Replace colour</button><button class="b" data-act="colTool" data-t="match">Match colour</button><button class="b" data-act="colTool" data-t="hue">Hue</button></div></div>`;
   if(k==='critter')h+=`<div class="sect"><b>Canvas</b><div class="kv"><span>Width</span><div class="row"><button class="tb" data-act="grow" data-d="-4,0" aria-label="Narrower">−</button><input type="number" id="eW" value="${ED.w}" min="2" max="${mx}" style="width:72px"><button class="tb" data-act="grow" data-d="4,0" aria-label="Wider">+</button></div><span>Height</span><div class="row"><button class="tb" data-act="grow" data-d="0,-4" aria-label="Shorter">−</button><input type="number" id="eH" value="${ED.h}" min="2" max="${my}" style="width:72px"><button class="tb" data-act="grow" data-d="0,4" aria-label="Taller">+</button></div></div><button class="b" data-act="resize">Apply size</button><p class="meta">Up to ${mx}×${my}. The drawing stays anchored at the bottom middle${k==='critter'?', and every stage and state is resized together':''}.</p></div>`;
   if(k==='item'){const og=(l,cs)=>`<optgroup label="${l}">${cs.map(c=>`<option value="${c}"${ED.cat===c?' selected':''}>${CAT_L[c]}</option>`).join('')}</optgroup>`;
     h+=`<label class="f">Category<select id="eCat">${og('Furniture',CATS)}${og('Building',BCATS)}</select></label><label class="ck"><input type="checkbox" id="eFlat"${ED.flat?' checked':''}> Lies flat on the floor, like a rug</label>`+(WALLCAT(ED.cat)?`<p class="meta">${CAT_L[ED.cat]} always go on a wall.${ED.cat==='doors'?' They stand on the floor and cut an opening in the wall.':''}</p>`:`<label class="ck"><input type="checkbox" id="eWall"${ED.wall?' checked':''}> Hangs on a wall</label>`)+(ED.link?'':`<button class="b y" data-act="placeItem">Add to house</button>`)}
@@ -1628,6 +1646,52 @@ function renderActions(){
   const wl=$('#eWall');if(wl)wl.addEventListener('change',e=>{ED.wall=e.target.checked;markDirty()});
   const on=$('#eOnion');if(on)on.addEventListener('change',e=>{ED.onion=e.target.checked;drawEd()})}
 $('#penSize').addEventListener('input',e=>{const v=+e.target.value;if(ED.tool==='erase')ED.era=v;else ED.pen=v;$('#penVal').textContent=v+'px'});
+/* ---------- colour tools (Actions): replace one colour, match another model's colours, turn the hue of every colour ----------
+   They work on the whole model: every stage and layer of a habitling, every face of a 3D piece. Each one is a single undo step. */
+const CT={t:null,from:null,to:null};
+/* the colours a model uses, most used first (hex). For a 3D piece only the faces of voxels that exist count. */
+function colsOf(arrs,occ){const cnt=new Map();arrs.forEach(u=>{if(!u)return;for(let i=0;i<u.length;i++){const v=u[i];if(!v||(occ&&!occ[i>>4]))continue;const h=PAL[v];cnt.set(h,(cnt.get(h)||0)+1)}});
+  return[...cnt.entries()].sort((a,b)=>b[1]-a[1]).map(e=>e[0])}
+const modelCols=()=>ED.kind==='item'?colsOf(ED.vox.tex,ED.vox.occ):colsOf(ED.fr);
+function setCols(t){if(t.kind==='item'){const m=decVox(t.vox);return m?colsOf(m.tex,m.occ):[]}
+  if(t.kind==='critter')return colsOf(decSet(t.sprite,t.w*t.h)||[]);return colsOf([decF(t.sprite&&t.sprite[0],t.w*t.h)])}
+/* change every colour of the model with fn(hex) → new hex (or null to keep it) */
+function recolor(fn){if(ED.kind==='item'&&ED.view!=='vox')setView('vox');
+  const memo=new Map(),map=v=>{if(!v)return v;let r=memo.get(v);if(r===undefined){const h=fn(PAL[v]);r=h&&h.toLowerCase()!==PAL[v]?colIdx(h):v;memo.set(v,r)}return r};
+  if(ED.kind==='item'){const b=cloneVox(ED.vox),tex=ED.vox.tex.map(t=>t.map(map));if([...memo].every(([k,v])=>k===v))return false;ED.vox.tex=tex;voxV++;voxPushUndo({vox:1,b,a:cloneVox(ED.vox)});drawEV()}
+  else{const b=ED.fr.map(u=>u.slice()),fr=ED.fr.map(u=>u.map(map));if([...memo].every(([k,v])=>k===v))return false;ED.fr=fr;pushUndo(ED.fr.map((u,i)=>({i,b:b[i],a:u.slice()})))}
+  renderEd();drawEd();return true}
+/* CIELAB, so "closest colour" means closest to the eye */
+function lab(hex){const l=hexRGB(hex).map(v=>{v/=255;return v>.04045?((v+.055)/1.055)**2.4:v/12.92}),[r,g,b]=l,f=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;
+  const x=f((r*.4124+g*.3576+b*.1805)/.95047),y=f(r*.2126+g*.7152+b*.0722),z=f((r*.0193+g*.1192+b*.9505)/1.08883);return[116*y-16,500*(x-y),200*(y-z)]}
+function nearest(hex,list){const a=lab(hex);let best=list[0],bd=1e9;for(const h of list){const b=lab(h),d=(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;if(d<bd){bd=d;best=h}}return best}
+const hueShift=(h,d)=>{const[hu,sa,va]=hexHSV(h);return sa<.03?null:hsvHex(((hu+d)%360+360)%360,sa,va)};
+const ctSw=(h,act,on)=>`<button class="sw" style="background:${h}" data-act="${act}" data-h="${h}" aria-label="Colour ${h}" aria-pressed="${!!on}"></button>`;
+/* Hue: the slider is the total turn since the panel opened. Letting go recolours from the original, replacing the previous turn, so it stays one undo step. */
+function hueSet(d){if(!CT.base)return;if(ED.undo.length>CT.undoN){ED.undo.length=CT.undoN}
+  if(ED.kind==='item'){ED.vox=cloneVox(CT.base);voxV++}else ED.fr=CT.base.map(u=>u.slice());
+  if(!d||!recolor(h=>hueShift(h,d))){renderEd();drawEd();drawEV()}}
+function hueStart(){if(ED.kind==='item'&&ED.view!=='vox')setView('vox');CT.base=ED.kind==='item'?cloneVox(ED.vox):ED.fr.map(u=>u.slice());CT.undoN=ED.undo.length}
+function renderColTool(){const dd=$('#ddAct'),t=CT.t,head=title=>`<div class="ahead"><h3>${title}</h3><button class="ib" data-act="colBack" aria-label="Back to actions" title="Back">${svg('back')}</button></div>`;
+  const mine=modelCols();let h='';
+  if(t==='replace'){if(CT.from&&!mine.includes(CT.from))CT.from=null;if(!CT.to)CT.to=PAL[ED.col]||PAL[2];
+    const pick=[...new Set([PAL[ED.col]||PAL[2],...houseColors().map(v=>PAL[v]),...mine])];
+    h=head('Replace colour')+`<p class="meta">Every pixel of the first colour, in the whole model, turns into the new one.</p>
+    <b>Colour to replace</b><div class="cpal">${mine.length?mine.map(c=>ctSw(c,'rcFrom',c===CT.from)).join(''):'<p class="meta" style="grid-column:1/-1">This model has no colours yet.</p>'}</div>
+    <b>New colour</b><div class="cpal hpal">${pick.map(c=>ctSw(c,'rcTo',c===CT.to)).join('')}</div>
+    <label class="f">Any colour<input type="color" id="rcAny" value="${CT.to}"></label>
+    <button class="b y" data-act="rcGo"${CT.from?'':' disabled'}>Replace</button>`}
+  else if(t==='match'){const refs=S.sets.filter(x=>!(ED.src.kind==='set'&&x.id===ED.src.id)).map(x=>({x,c:setCols(x)})).filter(o=>o.c.length);
+    const KL={critter:'Habitling',item:'Furniture',tile:'Texture'};
+    h=head('Match colour')+`<p class="meta">Pick a model to copy colours from. Each colour here becomes the closest colour in that model.</p>
+    <div style="display:grid;gap:8px">${refs.length?refs.map(o=>`<button class="lrow" data-act="mcRef" data-id="${o.x.id}"><span style="flex:1;min-width:0"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(o.x.name)}</b><small class="meta">${KL[o.x.kind]}</small></span><span style="display:flex;gap:3px">${o.c.slice(0,8).map(c=>`<i style="width:14px;height:14px;border-radius:4px;background:${c};box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)"></i>`).join('')}</span></button>`).join(''):'<p class="meta">Your collection has nothing else to match yet.</p>'}</div>`}
+  else{h=head('Hue')+`<p class="meta">Turns every colour around the colour wheel. Greys stay grey.</p>
+    <div class="rng"><input type="range" id="hueR" min="-180" max="180" step="5" value="${CT.hue||0}" aria-label="Hue"><b id="hueV">${CT.hue>0?'+':''}${CT.hue||0}°</b></div>
+    <p class="meta">Let go of the slider to see it. Undo puts the colours back.</p>
+    <div class="row"><button class="b" data-act="hueZero">Back to original</button></div>`}
+  dd.innerHTML=h;
+  const any=$('#rcAny');if(any)any.addEventListener('input',e=>{CT.to=e.target.value.toLowerCase();dd.querySelectorAll('[data-act=rcTo]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.h===CT.to))});
+  const hr=$('#hueR');if(hr){hr.addEventListener('input',e=>{const d=+e.target.value;$('#hueV').textContent=(d>0?'+':'')+d+'°'});hr.addEventListener('change',e=>{CT.hue=+e.target.value;hueSet(CT.hue);if(CT.hue)sfx('pen')})}}
 function edSave(copy){
   const name=(ED.name||'').trim().slice(0,30)||'Untitled';ED.name=name;
   let t=!copy&&ED.src.kind==='set'?S.sets.find(x=>x.id===ED.src.id&&x.kind===ED.kind):null;
@@ -1640,21 +1704,25 @@ ec.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 /* ---------- open / share / import ---------- */
 let openKind='critter';
 /* Collection: full screen; opening something in it goes to the editor. */
-function openOpen(kind=VIEW==='editor'?ED.kind:'critter'){
-  openKind=kind;const rows=[];let h='';
+/* Collection tabs: habitlings, furniture, and building (building pieces and the patterns used for walls, floors and blocks) */
+const tabOf=(kind,cat)=>kind==='tile'||(kind==='item'&&isBuild(okCat(cat)))?'build':kind;
+function openOpen(kind=VIEW==='editor'?tabOf(ED.kind,ED.cat):'critter'){
+  kind=kind==='tile'?'build':kind;openKind=kind;const rows=[];let h='';
   if(VIEW==='editor'&&ED.dirty&&!ED.link)h+=`<p class="err">You have unsaved changes. Editing something else discards them.</p>`;
-  const KL={critter:'Habitlings',item:'Furniture',tile:'Textures'},KI={critter:'critter',item:'sofa',tile:'tiles'};
+  const KL={critter:'Habitlings',item:'Furniture',build:'Building'},KI={critter:'critter',item:'sofa',build:'brick'};
   $('#oT').textContent=KL[kind];
-  $('#oTabs').innerHTML=['critter','item','tile'].map(k=>`<button class="ctab" data-act="oKind" data-k="${k}" aria-pressed="${k===kind}" aria-label="${KL[k]}" title="${KL[k]}">${svg(KI[k])}</button>`).join('');
-  const list=S.sets.filter(t=>t.kind===kind&&(kind==='critter'||t.style===STYLE));
-  const row=(t)=>{if(kind==='item')rows.push(t.vox);else rows.push([kind==='critter'?decSet(t.sprite,t.w*t.h)[FI(1,0,0)]:decF(t.sprite[0],t.w*t.h),t.w,t.h]);
-    const b=kind==='item'?boxOf(t):null,sub=kind==='item'?`${CAT_L[okCat(t.cat)]}${t.wall?' · wall':''} · ${b?b.sx+'×'+b.sy+'×'+b.sz:'empty'}`:`${t.w}×${t.h}`,id=esc(t.id);
+  $('#oTabs').innerHTML=['critter','item','build'].map(k=>`<button class="ctab" data-act="oKind" data-k="${k}" aria-pressed="${k===kind}" aria-label="${KL[k]}" title="${KL[k]}">${svg(KI[k])}</button>`).join('');
+  const list=S.sets.filter(t=>tabOf(t.kind,t.cat)===kind&&(kind==='critter'||t.style===STYLE));
+  const row=(t)=>{const k=t.kind;if(k==='item')rows.push(t.vox);else rows.push([k==='critter'?decSet(t.sprite,t.w*t.h)[FI(1,0,0)]:decF(t.sprite[0],t.w*t.h),t.w,t.h]);
+    const b=k==='item'?boxOf(t):null,sub=k==='item'?`${CAT_L[okCat(t.cat)]}${t.wall?' · wall':''} · ${b?b.sx+'×'+b.sy+'×'+b.sz:'empty'}`:`${t.w}×${t.h}`,id=esc(t.id);
     return`<div class="oi"><canvas></canvas><div><b>${esc(t.name)}</b><p class="meta">${sub}</p></div><div class="row">
       <button class="ib" data-act="oSet" data-id="${id}" aria-label="Edit ${esc(t.name)}" title="Edit">${svg('pencil')}</button>
-      <button class="ib" data-act="oShare" data-id="${id}" aria-label="Share ${esc(t.name)} as JSON" title="Share as JSON">${svg('share')}</button>
+      <button class="ib" data-act="oShare" data-id="${id}" aria-label="Download ${esc(t.name)}" title="Download">${svg('download')}</button>
       <button class="ib" data-act="oDup" data-id="${id}" aria-label="Duplicate ${esc(t.name)}" title="Duplicate">${svg('copy')}</button>
       <button class="ib del" data-act="oDel" data-id="${id}" aria-label="Delete ${esc(t.name)}" title="Delete">${svg('trash')}</button></div></div>`};
-  h+=list.length?`<div class="ol">${list.map(row).join('')}</div>`:'<p class="meta">Nothing here yet. Import JSON to add something.</p>';
+  if(kind==='build'){const pcs=list.filter(t=>t.kind==='item'),pats=list.filter(t=>t.kind==='tile');
+    h+=`<h3>Pieces</h3>`+(pcs.length?`<div class="ol">${pcs.map(row).join('')}</div>`:'<p class="meta">No building pieces yet.</p>')+`<h3>Patterns</h3>`+(pats.length?`<div class="ol">${pats.map(row).join('')}</div>`:'<p class="meta">No patterns yet.</p>')}
+  else h+=list.length?`<div class="ol">${list.map(row).join('')}</div>`:'<p class="meta">Nothing here yet. Use Import collection to add something.</p>';
   $('#oBody').innerHTML=h;
   $('#oBody').querySelectorAll('.oi canvas').forEach((c,k)=>typeof rows[k]==='string'?drawThumb(c,thumbOf(rows[k])):putPx(c,...rows[k]));
   openOv('ovO')}
@@ -1684,7 +1752,8 @@ function importObjs(r){const added=[];for(const o of r.ok){const t={...o,id:uid(
 function dlJSON(text,name){const blob=new Blob([text],{type:'application/json'}),a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000)}
 const fileSafe=n=>(n||'object').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'object';
 let shareT=null;
-function openShare(t,title,file){shareT={text:t,file};$('#sT').textContent=title;$('#sCode').value=t;$('#sMsg').textContent='';openOv('ovS')}
+const SNOTE=$('#sNote').textContent;
+function openShare(t,title,file,note){shareT={text:t,file};$('#sT').textContent=title;$('#sNote').textContent=note||SNOTE;$('#sCode').value=t;$('#sMsg').textContent='';openOv('ovS')}
 $('#iFile').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;$('#iCode').value=await f.text();$('#iErr').textContent='';ACT.doImport()});
 
 /* ---------- actions ---------- */
@@ -1699,7 +1768,14 @@ const ACT={
   loadGame:()=>$('#loadFile').click(),
   loadDo:()=>applyLoad(),
   editMode:()=>{closeOv('ovSet');EDIT=true;sel=null;renderBar()},
-  editDone:()=>{EDIT=false;sel=null;renderBar()},
+  editDone:()=>{EDIT=false;sel=null;camLoad();renderBar()},
+  camOpen:()=>{closeOv('ovConf');closeOv('ovSet');EDIT=false;sel=null;CAMM=true;renderBar()},
+  camDone:()=>{CONF.cam={az:CAM.az,el:CAM.el,zoom:CAM.zoom,px:CAM.px,pz:CAM.pz};saveConf();CAMM=false;renderBar();toast('Camera saved.')},
+  camCancel:()=>{CAMM=false;camLoad();renderBar()},
+  camReset:()=>{Object.assign(CAM,CAM_DEF)},
+  camCopy:()=>{const r=v=>Math.round(v*1000)/1000,t=JSON.stringify({az:r(CAM.az),el:r(CAM.el),zoom:r(CAM.zoom),px:r(CAM.px),pz:r(CAM.pz)});
+    const ok=()=>toast('Camera JSON copied.'),no=()=>openShare(t,'Camera settings','habitlings-camera.json','Your camera position: turn (az), tilt (el), zoom, and how far the view slides (px, pz). Copy it or download it as a file.');
+    try{navigator.clipboard.writeText(t).then(ok,no)}catch(e){no()}},
   addFurn:()=>openAddFurn(),
   rotItem:()=>{if(sel&&sel.lv){const l=sel.lv;[l.sw,l.sd]=[l.sd,l.sw];settleLv(l);decorChanged();sfx('turn');return}const it=sel&&sel.it;if(!it||it.wall)return;it.rot=(it.rot+1)&3;settle(it);decorChanged();sfx('turn')},
   hMode:b=>{if(HMODE===b.dataset.m)return;HMODE=b.dataset.m;sel=null;renderBar();toast(HMODE==='build'?'Building: floors, walls, windows, doors, stairs and blocks.':'Furniture: move, add and redraw furniture.')},
@@ -1717,6 +1793,13 @@ const ACT={
   collection:()=>{closeOv('ovSet');openOpen('critter')},
   howOpen:()=>openOv('ovHow'),
   edBack:()=>leaveEditor(),
+  colTool:b=>{CT.t=b.dataset.t;CT.from=null;CT.to=null;CT.hue=0;CT.base=null;if(CT.t==='hue')hueStart();renderColTool()},
+  colBack:()=>{CT.base=null;CT.t=null;renderActions()},
+  rcFrom:b=>{CT.from=b.dataset.h;renderColTool()},
+  rcTo:b=>{CT.to=b.dataset.h;renderColTool()},
+  rcGo:()=>{if(!CT.from||!CT.to)return;const f=CT.from,t=CT.to;if(recolor(h=>h===f?t:null)){sfx('save');flash('Colour replaced')}CT.from=null;renderColTool()},
+  mcRef:b=>{const x=S.sets.find(o=>o.id===b.dataset.id);if(!x)return;const ref=setCols(x);if(!ref.length)return;if(recolor(h=>nearest(h,ref))){sfx('save');flash(`Matched to ${x.name}`)}else flash('Already matching');renderColTool()},
+  hueZero:()=>{CT.hue=0;hueSet(0);renderColTool()},
   close:b=>closeOv(b.closest('.ov').id),
   feed:b=>{const h=byId(b.dataset.id);if(h)feed(h)},
   unfeed:()=>{const h=byId(detId);if(!h)return;const s=pStart(Date.now(),h.per);let k=-1;h.feeds.forEach((t,i)=>{if(t>=s)k=i});if(k<0)return;h.feeds.splice(k,1);persist('hab',h);renderBar();renderDetail()},
@@ -1766,7 +1849,7 @@ const ACT={
   iFile:()=>$('#iFile').click(),
   copyCode:async()=>{const t=$('#sCode');try{await navigator.clipboard.writeText(t.value);$('#sMsg').textContent='Copied. Paste it into any chat, or into Import in another player’s Collection.'}catch(e){t.focus();t.select();$('#sMsg').textContent='Selected. Press and hold or use your copy shortcut.'}},
   import:()=>{$('#iCode').value='';$('#iErr').textContent='';openOv('ovI')},
-  doImport:()=>{try{const r=readJSON($('#iCode').value),added=importObjs(r);closeOv('ovI');openOpen(added[0].kind);sfx('save');
+  doImport:()=>{try{const r=readJSON($('#iCode').value),added=importObjs(r);closeOv('ovI');openOpen(tabOf(added[0].kind,added[0].cat));sfx('save');
     toast(added.length===1?`Added “${added[0].name}” to your collection.`:`Added ${added.length} things to your collection.`+(r.skipped?` ${r.skipped} couldn’t be read.`:''))}catch(e){$('#iErr').textContent=e.message;sfx('err')}}
 };
 function downloadPng(){
@@ -1806,6 +1889,8 @@ function loop(now){
   requestAnimationFrame(loop)}
 
 /* ---------- start ---------- */
+const unshift=()=>{if(window.scrollY||document.documentElement.scrollTop||document.body.scrollTop){window.scrollTo(0,0);document.documentElement.scrollTop=document.body.scrollTop=0}};
+document.addEventListener('focusout',()=>setTimeout(unshift,60));if(window.visualViewport)visualViewport.addEventListener('resize',()=>setTimeout(unshift,60));window.addEventListener('orientationchange',()=>setTimeout(unshift,300));
 loadLocal();renderMenuArt();route();requestAnimationFrame(loop);init3D();
 /* offline: a service worker keeps a copy of the game on the device (only over https, as on GitHub Pages) */
 if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
