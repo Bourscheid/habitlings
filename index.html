@@ -28,7 +28,7 @@ svg.i{width:22px;height:22px;display:block;flex:none}
 .ib{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--n2);color:var(--m);cursor:pointer;padding:0;transition:background .15s}
 .ib:hover{background:var(--n3)}
 #stage{position:relative;flex:1;display:grid;place-items:center;overflow:hidden}
-#house{image-rendering:pixelated;display:block;cursor:pointer;touch-action:none;border-radius:8px}
+#house{image-rendering:pixelated;display:block;cursor:pointer;touch-action:none}
 body.edit #house{cursor:grab}
 .hint{position:absolute;left:0;right:0;margin:0 auto;width:min(330px,84%);bottom:12%;background:rgba(18,32,51,.94);border-radius:var(--r);padding:12px 16px;text-align:center;font-size:15px;pointer-events:none;box-shadow:0 8px 30px rgba(0,0,0,.35)}
 .hint.top{top:14px;bottom:auto}.hint[hidden]{display:none}
@@ -660,7 +660,8 @@ const isNight=()=>{const hr=new Date().getHours();return hr>=21||hr<7};
 const hc=$('#house'),hx=hc.getContext('2d'),stage=$('#stage');
 let RW=128,RH=200,SC=3,BGC={},ITC=new Map();
 const DEC=()=>S.decor[STYLE];
-function geo(){const L=6,T=6,R=RW-7,B=RH-7;return{L,T,R,B,wallB:T+Math.round(clamp(RH*.3,30,64))}}
+/* wallB stays even so the night dithering never lands exactly on the floor's stripe pixels */
+function geo(){const L=0,T=0,R=RW-1,B=RH-1;return{L,T,R,B,wallB:T+2*Math.round(clamp(RH*.3,30,64)/2)}}
 function decorChanged(save=true){BGC={};ITC=new Map();if(save)persist('decor',DEC())}
 function sizeHouse(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;SC=Math.max(2,Math.round(Math.min(w,h)/100));const nw=Math.floor(w/SC),nh=Math.floor(h/SC);if(nw!==RW||nh!==RH){RW=nw;RH=nh;BGC={};for(const id in A)A[id].x=-1}const K=KF();hc.width=RW*K;hc.height=RH*K;hc.style.width=RW*SC+'px';hc.style.height=RH*SC+'px'}
 new ResizeObserver(sizeHouse).observe(stage);
@@ -672,11 +673,9 @@ function bgCanvas(night){
   x.fillStyle=PAL[1];x.fillRect(g.L*K,g.T*K,(g.R-g.L+1)*K,(g.B-g.T+1)*K);
   tile(d.wall,g.L,g.T,g.R+1,g.wallB);tile(d.floor,g.L,g.wallB,g.R+1,g.B+1);
   const rect=(a,b,w,h,cl)=>{x.fillStyle=cl;x.fillRect(a*K,b*K,w*K,h*K)};
-  const bb=col?'#fff6e3':PAL[2],fr=col?'#a0703f':PAL[2];
+  const bb=col?'#fff6e3':PAL[2];
   rect(g.L,g.wallB,g.R-g.L+1,1,bb);rect(g.L,g.wallB+2,g.R-g.L+1,1,bb);
-  rect(1,1,RW-2,2,fr);rect(1,RH-3,RW-2,2,fr);rect(1,1,2,RH-2,fr);rect(RW-3,1,2,RH-2,fr);
-  rect(4,4,RW-8,1,fr);rect(4,RH-5,RW-8,1,fr);rect(4,4,1,RH-8,fr);rect(RW-5,4,1,RH-8,fr);
-  if(night)nightify(c,!col,col?0:6*K);
+  if(night)nightify(c,!col,0);
   return BGC[k]=c}
 function itemData(it){let e=ITC.get(it.id);if(!e||e.px!==it.px){e={px:it.px,u:decF(it.px,it.w*it.h)||new Uint8Array(it.w*it.h)};e.cv=pxCv(e.u,it.w,it.h);ITC.set(it.id,e)}return e}
 function itemCv(it,night){const e=itemData(it);if(!night||!isColor())return e.cv;return e.ncv||(e.ncv=nightify(pxCv(e.u,it.w,it.h),!isColor()))}
