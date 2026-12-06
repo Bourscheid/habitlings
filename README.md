@@ -11,11 +11,16 @@ Open `index.html` in any modern browser. It's a single file with no build step; 
 ## Features
 
 - Hatch wizard: name, habit, hunger and look
-- 3D house you can turn and zoom: drag furniture around the floor or along the walls, turn pieces, add them by room, swap wall and floor textures
+- 3D house with high ceilings that you can turn and zoom. Edit house has two views:
+  - Furniture: drag pieces around the floor or along the walls, turn them, add them by room
+  - Building: floors, walls, windows, doors, stairs and floor blocks, with the furniture faded to 20%. Doors snap to a wall and cut a real opening. Floor blocks (1–8 voxels wide and deep, patterned with a floor texture) stack on each other or attach to a wall at height as a mezzanine, and furniture can stand on them
+- Habitlings find their way around the room, climbing stairs onto blocks and mezzanines
 - Voxel furniture: build pieces from voxels in 3D, then paint each side's 4×4-pixel voxel faces; only the painted pixels show in the house
-- Collection of habitling looks, furniture and textures, with edit, duplicate and delete
+- Collection of habitling looks, furniture, building pieces and textures, with edit, duplicate and delete; the editor's category picker groups Furniture and Building categories
 - Pixel sprite editor with layers, animation preview, flood fill, colour picking, a colour wheel and swatches of the colours you use
 - QuickShape: hold at the end of a stroke to snap it to a line, arc, ellipse, rectangle, triangle or polygon; a second finger makes it perfect
-- Share codes to trade looks, furniture and textures with other players
-- Save and load your whole game as a JSON file
+- JSON sharing: copy or download any object or your whole collection as JSON, and import by pasting or choosing a file. Imports only add; a name already in use gets the next free number (Sofa 2, Sofa 3)
+- Save and load your whole game as a JSON file: habits, collection, house and settings
+- Settings: sound effects, music and habitling size (1× to 3×)
+- Synthesized sound effects and generative ambient music, all made with Web Audio
 - Double-tap the room and everyone comes running
