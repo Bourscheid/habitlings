@@ -849,7 +849,9 @@ let THREE=null;const T3=import(THREE_URL).then(m=>(THREE=m)).catch(()=>null);
 const hc=$('#house'),stage=$('#stage'),PXU=VP;
 const DEC=()=>S.decor[STYLE];
 /* the camera. You can turn, slide and zoom the room any time; the Position camera tool (CAMM) saves the view the game opens with. */
-const CAM_DEF={az:-.785,el:.5,zoom:1.75,sx:0,sy:9},CAM={...CAM_DEF};let CAMM=false;
+/* default camera; iPads get their own (iPadOS reports itself as a Mac with a touch screen) */
+const IPAD=/iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const CAM_DEF=IPAD?{az:-.753,el:.473,zoom:1.392,sx:-.079,sy:9.034}:{az:-.785,el:.5,zoom:1.75,sx:0,sy:9},CAM={...CAM_DEF};let CAMM=false;
 function camLoad(){Object.assign(CAM,CAM_DEF,CONF.cam||{})}camLoad();
 /* move what the camera looks at so the room follows the finger (dx, dy in screen pixels) */
 function camPan(dx,dy){const w=stage.clientWidth||1,h=stage.clientHeight||1,a=w/h,S0=25/CAM.zoom,hh=a>=1?S0:S0/a,k=2*hh/h;
