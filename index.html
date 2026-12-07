@@ -344,6 +344,7 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
   <div class="body"><h2 id="helpT">Editor help</h2>
   <div class="how" style="border:0;padding:0"><ul>
     <li><b>Draw</b> with one finger. Pick pencil or eraser at the top; the bottom tray sets the size.</li>
+    <li><b>Pencil mode</b> turns on by itself the first time you use a stylus such as an Apple Pencil. Then only the stylus draws; fingers pan, zoom and do the undo and redo taps, and a palm resting on the screen is ignored. Turn it off in Actions.</li>
     <li><b>Pinch</b> to zoom and <b>drag with two fingers</b> to pan. A quick <b>pinch in</b> fits the drawing to the screen.</li>
     <li><b>Tap with two fingers</b> to undo, <b>three fingers</b> to redo.</li>
     <li><b>Swipe up or down with three fingers</b> to open copy and paste.</li>
@@ -1422,6 +1423,13 @@ function undo(){const e=ED.undo.pop();if(!e){flash('Nothing to undo');return}if(
 function redo(){const e=ED.redo.pop();if(!e){flash('Nothing to redo');return}if(e[0].vox)voxApply(e[0].a);else{e.forEach(o=>ED.fr[o.i]=o.a.slice());if(!e.some(o=>o.i===curI()))goTo(e[0].i);if('selA'in e)ED.sel=e.selA}ED.undo.push(e);markDirty();if(CT.t==='hue'){hueStart();CT.hue=0}renderEd();drawEd();sfx('redo');flash('Redo')}
 /* gestures */
 const PTS=new Map();let GS=null,spaceDown=false;
+/* Pencil mode (palm rejection): turns on the first time a stylus touches a canvas, and is remembered on this device.
+   Then only the stylus draws or builds; fingers pan, zoom, turn and do the undo/redo taps, and touches that land while the stylus is down (a resting palm) are ignored. */
+const PEN={on:false,seen:false};try{const j=JSON.parse(localStorage.getItem('habitlings.pencil')||'null');if(j){PEN.on=!!j.on;PEN.seen=!!j.seen}}catch(e){}
+const savePen=()=>{try{localStorage.setItem('habitlings.pencil',JSON.stringify(PEN))}catch(e){}};
+function penSeen(e){if(e.pointerType!=='pen'||PEN.seen)return;PEN.seen=PEN.on=true;savePen();flash('Pencil mode: only the Pencil draws; fingers move and zoom');if($('#ddAct').classList.contains('on'))renderActions()}
+const fingerOnly=e=>PEN.on&&e.pointerType==='touch';
+const penIn=M=>[...M.values()].some(p=>p.pen);
 const cellOf=(cx,cy)=>{const r=ec.getBoundingClientRect();return[Math.floor((cx-r.left-ED.panX)/ED.zoom),Math.floor((cy-r.top-ED.panY)/ED.zoom)]};
 const inArt=(i,j)=>i>=0&&j>=0&&i<ED.w&&j<ED.h;
 function paint(u,i,j,c,s){const o=Math.floor((s-1)/2),M=ED.mask,SL=curSel();for(let y=j-o;y<j-o+s;y++)for(let x=i-o;x<i-o+s;x++)if(inArt(x,y)&&(!M||M[y*ED.w+x]>=0)&&(!SL||SL[y*ED.w+x]))u[y*ED.w+x]=c}
@@ -1516,15 +1524,18 @@ function trySnap(){if(!GS||GS.mode!=='stroke'||!GS.moved)return;const sh=fitShap
   flash({line:'Line',arc:'Arc',ellipse:'Ellipse',polygon:sh.n===3?'Triangle':sh.n===4?'Rectangle':'Polygon',polyline:'Polyline'}[sh.type])}
 
 ec.addEventListener('pointerdown',e=>{
-  e.preventDefault();ec.setPointerCapture(e.pointerId);closeDrops();
-  PTS.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  e.preventDefault();penSeen(e);
+  if(fingerOnly(e)&&penIn(PTS))return;
+  if(PEN.on&&e.pointerType==='pen'&&PTS.size){if(GS&&(GS.mode==='pan'||GS.mode==='multi'))GS=null;PTS.clear()}
+  ec.setPointerCapture(e.pointerId);closeDrops();
+  PTS.set(e.pointerId,{x:e.clientX,y:e.clientY,pen:e.pointerType==='pen'});
   if(GS&&GS.mode==='shape'){if(e.pointerId!==GS.pid&&!GS.qs.perfect){GS.qs.perfect=true;drawShape();sfx('snap');flash('Perfect')}return}
   if(e.pointerType==='mouse'&&(e.button===1||e.button===2||spaceDown)){GS={mode:'pan',x:e.clientX,y:e.clientY};return}
   if(e.pointerType==='mouse'&&e.altKey){enterPick(e.clientX,e.clientY);return}
-  if(PTS.size===1){if(!ED.fr)return;beginStroke(e)}
+  if(PTS.size===1){if(!ED.fr)return;if(fingerOnly(e)){GS={mode:'pan',x:e.clientX,y:e.clientY};return}beginStroke(e)}
   else{if(GS&&(GS.mode==='stroke'||GS.mode==='move'))cancelStroke();if(GS&&GS.mode==='pick'){$('#loupe').style.display='none'}startMulti()}});
 ec.addEventListener('pointermove',e=>{
-  const p=PTS.get(e.pointerId);if(p){p.x=e.clientX;p.y=e.clientY}
+  const p=PTS.get(e.pointerId);if(!p)return;p.x=e.clientX;p.y=e.clientY;
   if(!GS)return;
   if(GS.mode==='pan'){ED.panX+=e.clientX-GS.x;ED.panY+=e.clientY-GS.y;GS.x=e.clientX;GS.y=e.clientY;drawEd();return}
   if(GS.mode==='pick'){updPick(e.clientX,e.clientY);return}
@@ -1544,7 +1555,7 @@ ec.addEventListener('pointermove',e=>{
     else line(ED.fr[curI()],GS.li,GS.lj,i,j,strokeCol(),strokeSize());
     GS.li=i;GS.lj=j;drawEd()}});
 function endPointer(e){
-  PTS.delete(e.pointerId);if(!GS)return;
+  if(!PTS.has(e.pointerId))return;PTS.delete(e.pointerId);if(!GS)return;
   if(GS.mode==='shape'&&e.pointerId!==GS.pid)return;
   if(GS.mode==='multi'){if(PTS.size>0){startMulti();return}
     const dt=performance.now()-GS.t0;if(!GS.clip&&GS.n===2&&dt<450&&GS.minRatio<.72){fitView();drawEd();flash('Fit to screen')}else if(!GS.clip&&dt<350&&GS.maxMove<14){if(GS.n===2)undo();else if(GS.n>=3)redo()}GS=null;return}
@@ -1552,7 +1563,7 @@ function endPointer(e){
   if(GS.mode==='sel'){finishSel();GS=null;drawEd();return}
   if(GS.mode==='stroke'||GS.mode==='move'||GS.mode==='shape'){clearTimeout(GS.hold);clearTimeout(GS.qt);pushUndo(GS.idx.map((k,n)=>({i:k,b:GS.snap[n],a:ED.fr[k].slice()})),GS.f?GS.selB:undefined,GS.f?ED.sel:undefined);GS=null;renderEd();if($('#ddCol').classList.contains('on'))renderSwatches();return}
   GS=null}
-ec.addEventListener('pointerup',endPointer);
+ec.addEventListener('pointerup',endPointer);ec.addEventListener('pointercancel',endPointer);
 ec.addEventListener('contextmenu',e=>e.preventDefault());
 ec.addEventListener('wheel',e=>{e.preventDefault();const r=ec.getBoundingClientRect();
   if(e.ctrlKey||e.metaKey){const z=clamp(ED.zoom*Math.exp(-e.deltaY*.01),.5,64),ax=(e.clientX-r.left-ED.panX)/ED.zoom,ay=(e.clientY-r.top-ED.panY)/ED.zoom;ED.zoom=z;ED.panX=e.clientX-r.left-ax*z;ED.panY=e.clientY-r.top-ay*z}
@@ -1618,12 +1629,12 @@ const epA=()=>[...EP.values()],epDist=()=>{const a=epA();return Math.hypot(a[0].
 function endVox(){const g=EG;EG=null;if(!g)return;
   if(g.mode==='pen'||g.mode==='erase'){const a=ED.vox.occ;if(a.some((v,k)=>v!==g.before[k]))voxPushUndo({vox:1,b:g.before,a:a.slice()})}
   else if(g.mode==='move'&&(g.s[0]||g.s[1]||g.s[2]))voxPushUndo({vox:1,b:g.snap,a:cloneVox(ED.vox)})}
-ev.addEventListener('pointerdown',e=>{e.preventDefault();ev.setPointerCapture(e.pointerId);closeDrops();EP.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!EV)return;
+ev.addEventListener('pointerdown',e=>{e.preventDefault();penSeen(e);if(fingerOnly(e)&&penIn(EP))return;if(PEN.on&&e.pointerType==='pen'&&EP.size){EP.clear();EG=null}ev.setPointerCapture(e.pointerId);closeDrops();EP.set(e.pointerId,{x:e.clientX,y:e.clientY,pen:e.pointerType==='pen'});if(!EV)return;
   if(EP.size===2){if(EG&&EG.mode!=='pinch'){if(EG.mode==='move'||performance.now()-EG.t0>250)endVox();else{if(EG.before){ED.vox.occ=EG.before;voxV++}EG=null}}
     EG={mode:'pinch',t0:performance.now(),d0:epDist(),a0:epAng(),z0:EVC.zoom,az0:EVC.az,m0:epMid(),lm:epMid(),mv:0};return}
   if(EP.size>2)return;
   if(e.pointerType==='mouse'&&(e.button!==0||spaceDown)){if(e.button===1)e.preventDefault();EG={mode:'pan',lx:e.clientX,ly:e.clientY};return}
-  if(ED.tool==='move'){EG={mode:'move',t0:performance.now(),x0:e.clientX,y0:e.clientY,snap:cloneVox(ED.vox),box:voxBox(ED.vox),ax:axisPx(),s:[0,0,0]};return}
+  if(ED.tool==='move'&&!fingerOnly(e)){EG={mode:'move',t0:performance.now(),x0:e.clientX,y0:e.clientY,snap:cloneVox(ED.vox),box:voxBox(ED.vox),ax:axisPx(),s:[0,0,0]};return}
   EG={mode:'tap',t0:performance.now(),x0:e.clientX,y0:e.clientY,lx:e.clientX,ly:e.clientY,moved:false}});
 ev.addEventListener('pointermove',e=>{const q=EP.get(e.pointerId);if(q){q.x=e.clientX;q.y=e.clientY}
   if(!EG){if(e.pointerType==='mouse')voxHover(e.clientX,e.clientY);return}
@@ -1638,7 +1649,7 @@ ev.addEventListener('pointermove',e=>{const q=EP.get(e.pointerId);if(q){q.x=e.cl
     if(st.join()!==EG.s.join()){EG.s=st;ED.vox=shiftVox(EG.snap,...st);voxV++;drawEV()}return}});
 function evEnd(e){if(!EP.has(e.pointerId))return;EP.delete(e.pointerId);if(!EG)return;
   if(EG.mode==='pinch'){if(EP.size)return;const g=EG;EG=null;if(e.type!=='pointercancel'&&performance.now()-g.t0<300&&g.mv<14)undo();return}
-  if(EG.mode==='tap'){EG=null;if(e.type==='pointercancel'||(ED.tool!=='pen'&&ED.tool!=='erase'))return;
+  if(EG.mode==='tap'){EG=null;if(e.type==='pointercancel'||fingerOnly(e)||(ED.tool!=='pen'&&ED.tool!=='erase'))return;
     /* a tap: add or remove one voxel */
     EG={mode:ED.tool,before:ED.vox.occ.slice(),added:new Set()};voxAct(e.clientX,e.clientY);endVox();if(e.pointerType==='mouse')voxHover(e.clientX,e.clientY);drawEV();return}
   if(e.type==='pointercancel'&&EG.before&&EG.mode!=='move'){ED.vox.occ=EG.before;voxV++;EG=null;drawEV();return}
@@ -1731,12 +1742,14 @@ function renderActions(){
     h+=`<label class="f">Category<select id="eCat">${og('Furniture',CATS)}${og('Building',BCATS)}</select></label><label class="ck"><input type="checkbox" id="eFlat"${ED.flat?' checked':''}> Lies flat on the floor, like a rug</label>`+(WALLCAT(ED.cat)?`<p class="meta">${CAT_L[ED.cat]} always go on a wall.${ED.cat==='doors'?' They stand on the floor and cut an opening in the wall.':''}</p>`:`<label class="ck"><input type="checkbox" id="eWall"${ED.wall?' checked':''}> Hangs on a wall</label>`)+(ED.link?'':`<button class="b y" data-act="placeItem">Add to house</button>`)}
   if(k==='tile'&&!ED.link)h+=`<div class="row"><button class="b y" data-act="useWall">Use as wall</button><button class="b y" data-act="useFloor">Use as floor</button></div>`;
   if(k==='critter')h+=`<label class="ck"><input type="checkbox" id="eOnion"${ED.onion?' checked':''}> Show the other layer faintly</label>`;
+  if(PEN.seen)h+=`<label class="ck"><input type="checkbox" id="ePen"${PEN.on?' checked':''}> Pencil mode: only the Pencil draws, fingers move and zoom</label>`;
   dd.innerHTML=h;$('#eName').value=ED.name||'';
   $('#eName').addEventListener('input',e=>{ED.name=e.target.value;markDirty()});
   const ct=$('#eCat');if(ct)ct.addEventListener('change',e=>{ED.cat=okCat(e.target.value);if(WALLCAT(ED.cat))ED.wall=true;markDirty();renderActions()});
   const fl=$('#eFlat');if(fl)fl.addEventListener('change',e=>{ED.flat=e.target.checked;markDirty()});
   const wl=$('#eWall');if(wl)wl.addEventListener('change',e=>{ED.wall=e.target.checked;markDirty()});
-  const on=$('#eOnion');if(on)on.addEventListener('change',e=>{ED.onion=e.target.checked;drawEd()})}
+  const on=$('#eOnion');if(on)on.addEventListener('change',e=>{ED.onion=e.target.checked;drawEd()});
+  const pn=$('#ePen');if(pn)pn.addEventListener('change',e=>{PEN.on=e.target.checked;savePen();flash(PEN.on?'Pencil mode on':'Pencil mode off: fingers draw too')})}
 $('#penSize').addEventListener('input',e=>{const v=+e.target.value;if(ED.tool==='erase')ED.era=v;else ED.pen=v;$('#penVal').textContent=v+'px'});
 /* ---------- colour tools (Actions): replace one colour, match another model's colours, turn the hue of every colour ----------
    They work on the whole model: every stage and layer of a habitling, every face of a 3D piece. Each one is a single undo step. */

@@ -25,6 +25,7 @@ On a phone, use the browser's Add to Home Screen to install it as an app (`manif
 - Collection of habitling looks, furniture, building pieces and textures, with edit, duplicate and delete; the editor's category picker groups Furniture and Building categories
 - Pixel sprite editor with layers, animation preview, flood fill, colour picking, a colour wheel and swatches of the colours you use
 - Selection tool: drag a box or draw a freehand area; drawing and filling stay inside it, and Move carries just the selected pixels. Tap Move or Selection again to turn it off
+- Pencil mode (palm rejection): turns on by itself the first time a stylus touches the editor; then only the stylus draws, fingers pan and zoom, and a resting palm is ignored. It can be turned off in the editor's Actions
 - QuickShape: hold at the end of a stroke to snap it to a line, arc, ellipse, rectangle, triangle or polygon; a second finger makes it perfect
 - JSON sharing: copy or download any object or your whole collection as JSON, and import by pasting or choosing a file. Imports only add; a name already in use gets the next free number (Sofa 2, Sofa 3)
 - Save and load your whole game as a JSON file: habits, collection, house and settings
