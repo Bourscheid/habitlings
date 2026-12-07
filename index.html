@@ -344,7 +344,7 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
   <div class="body"><h2 id="helpT">Editor help</h2>
   <div class="how" style="border:0;padding:0"><ul>
     <li><b>Draw</b> with one finger. Pick pencil or eraser at the top; the bottom tray sets the size.</li>
-    <li><b>Pencil mode</b> turns on by itself the first time you use a stylus such as an Apple Pencil. Then only the stylus draws; fingers pan, zoom and do the undo and redo taps, and a palm resting on the screen is ignored. Turn it off in Actions.</li>
+    <li><b>Pencil mode</b> turns on by itself the first time you use a stylus such as an Apple Pencil. Then only the stylus draws; fingers pan, zoom and do the undo and redo taps, and a palm resting on the screen is ignored. Touch and hold with a finger to pick a colour, and touch a finger down while holding a snapped shape to make it perfect. Turn it off in Actions.</li>
     <li><b>Pinch</b> to zoom and <b>drag with two fingers</b> to pan. A quick <b>pinch in</b> fits the drawing to the screen.</li>
     <li><b>Tap with two fingers</b> to undo, <b>three fingers</b> to redo.</li>
     <li><b>Swipe up or down with three fingers</b> to open copy and paste.</li>
@@ -1525,19 +1525,20 @@ function trySnap(){if(!GS||GS.mode!=='stroke'||!GS.moved)return;const sh=fitShap
 
 ec.addEventListener('pointerdown',e=>{
   e.preventDefault();penSeen(e);
-  if(fingerOnly(e)&&penIn(PTS))return;
-  if(PEN.on&&e.pointerType==='pen'&&PTS.size){if(GS&&(GS.mode==='pan'||GS.mode==='multi'))GS=null;PTS.clear()}
+  /* a finger while the Pencil holds a snapped shape makes it perfect; any other touch during a stroke is a palm */
+  if(fingerOnly(e)&&penIn(PTS)){if(GS&&GS.mode==='shape'&&!GS.qs.perfect){GS.qs.perfect=true;drawShape();sfx('snap');flash('Perfect')}return}
+  if(PEN.on&&e.pointerType==='pen'&&PTS.size){if(GS&&(GS.mode==='pan'||GS.mode==='multi'||GS.mode==='pick')){clearTimeout(GS.hold);$('#loupe').style.display='none';GS=null}PTS.clear()}
   ec.setPointerCapture(e.pointerId);closeDrops();
   PTS.set(e.pointerId,{x:e.clientX,y:e.clientY,pen:e.pointerType==='pen'});
   if(GS&&GS.mode==='shape'){if(e.pointerId!==GS.pid&&!GS.qs.perfect){GS.qs.perfect=true;drawShape();sfx('snap');flash('Perfect')}return}
   if(e.pointerType==='mouse'&&(e.button===1||e.button===2||spaceDown)){GS={mode:'pan',x:e.clientX,y:e.clientY};return}
   if(e.pointerType==='mouse'&&e.altKey){enterPick(e.clientX,e.clientY);return}
-  if(PTS.size===1){if(!ED.fr)return;if(fingerOnly(e)){GS={mode:'pan',x:e.clientX,y:e.clientY};return}beginStroke(e)}
-  else{if(GS&&(GS.mode==='stroke'||GS.mode==='move'))cancelStroke();if(GS&&GS.mode==='pick'){$('#loupe').style.display='none'}startMulti()}});
+  if(PTS.size===1){if(!ED.fr)return;if(fingerOnly(e)){const x=e.clientX,y=e.clientY;GS={mode:'pan',x,y,x0:x,y0:y,hold:setTimeout(()=>{if(GS&&GS.mode==='pan'&&GS.hold)enterPick(x,y)},450)};return}beginStroke(e)}
+  else{if(GS&&GS.mode==='pan')clearTimeout(GS.hold);if(GS&&(GS.mode==='stroke'||GS.mode==='move'))cancelStroke();if(GS&&GS.mode==='pick'){$('#loupe').style.display='none'}startMulti()}});
 ec.addEventListener('pointermove',e=>{
   const p=PTS.get(e.pointerId);if(!p)return;p.x=e.clientX;p.y=e.clientY;
   if(!GS)return;
-  if(GS.mode==='pan'){ED.panX+=e.clientX-GS.x;ED.panY+=e.clientY-GS.y;GS.x=e.clientX;GS.y=e.clientY;drawEd();return}
+  if(GS.mode==='pan'){if(GS.hold&&Math.hypot(e.clientX-GS.x0,e.clientY-GS.y0)>6){clearTimeout(GS.hold);GS.hold=null}ED.panX+=e.clientX-GS.x;ED.panY+=e.clientY-GS.y;GS.x=e.clientX;GS.y=e.clientY;drawEd();return}
   if(GS.mode==='pick'){updPick(e.clientX,e.clientY);return}
   if(GS.mode==='shape'){if(e.pointerId!==GS.pid)return;GS.qs.f=cellF(e.clientX,e.clientY);drawShape();return}
   if(GS.mode==='multi'){
@@ -1561,6 +1562,7 @@ function endPointer(e){
     const dt=performance.now()-GS.t0;if(!GS.clip&&GS.n===2&&dt<450&&GS.minRatio<.72){fitView();drawEd();flash('Fit to screen')}else if(!GS.clip&&dt<350&&GS.maxMove<14){if(GS.n===2)undo();else if(GS.n>=3)redo()}GS=null;return}
   if(GS.mode==='pick'){$('#loupe').style.display='none';if(GS.val){ED.col=GS.val;if(ED.tool==='erase')ED.tool='pen'}GS=null;renderEd();return}
   if(GS.mode==='sel'){finishSel();GS=null;drawEd();return}
+  if(GS.mode==='pan')clearTimeout(GS.hold);
   if(GS.mode==='stroke'||GS.mode==='move'||GS.mode==='shape'){clearTimeout(GS.hold);clearTimeout(GS.qt);pushUndo(GS.idx.map((k,n)=>({i:k,b:GS.snap[n],a:ED.fr[k].slice()})),GS.f?GS.selB:undefined,GS.f?ED.sel:undefined);GS=null;renderEd();if($('#ddCol').classList.contains('on'))renderSwatches();return}
   GS=null}
 ec.addEventListener('pointerup',endPointer);ec.addEventListener('pointercancel',endPointer);
