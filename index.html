@@ -369,7 +369,7 @@ const PAL=[null,'#122033','#cfe9cf','#8c1d2b','#d03a3a','#f27d6b','#a14a16','#e8
   '#f1e3c6','#dcc59b','#c98d5a','#a86f43','#fff6e3','#2b2133','#9fd8f5','#ffffff','#3f7fc9','#9a6a40','#c96f3f','#e05a7a','#f28aa5','#24324a','#ffe27a','#b8c0cc','#7a4a2a','#c48a55','#7a4f30','#7fc4ea','#c94f4f','#f2c46d','#a0703f'];
 const hexRGB=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
 const RGB=PAL.map(h=>h?hexRGB(h):null),NAVY=RGB[1],BASE_N=PAL.length;
-const SPECIES=['blob','cat','bunny','bear'],SP_L=['Blob','Cat','Bunny','Bear'],SP_RAMP=[4,1,7,8];
+const SP_L=['Blob'];
 const STAGE=['Egg','Kid','Teen','Adult'];
 const ANIM=['idle','happy','sad','walk','eat','sleep'];
 const ANIM_L=['Idle','Happy','Sad','Walk','Eating','Sleeping'];
@@ -476,101 +476,10 @@ const encSet=fr=>fr.map(encF);
 function decSet(a,n=256){if(!Array.isArray(a)||a.length!==48)return null;const o=a.map(s=>decF(s,n));return o.every(Boolean)?o:null}
 const up2=(px,w,h)=>{const o=new Uint8Array(w*h*4);for(let y=0;y<h*2;y++)for(let x=0;x<w*2;x++)o[y*w*2+x]=px[(y>>1)*w+(x>>1)];return o};
 
-/* ---------- 16x16 monochrome critters ---------- */
-const G=()=>new Uint8Array(N);
-function P(g,x,y,c){x=Math.round(x);y=Math.round(y);if(x>=0&&x<16&&y>=0&&y<16)g[y*16+x]=c}
-function bits(g,x,y,rows,c){rows.forEach((r,j)=>{for(let i=0;i<r.length;i++)if(r[i]==='1')P(g,x+i,y+j,c)})}
-function blob(g,cx,cy,rx,ry,c,egg){for(let y=0;y<16;y++)for(let x=0;x<16;x++){const ny=(y+.5-cy)/ry,w=egg&&ny<0?1+ny*.3:1,nx=(x+.5-cx)/(rx*w);if(nx*nx+ny*ny<=1)g[y*16+x]=c}}
-function outline(g){const o=g.slice();for(let y=0;y<16;y++)for(let x=0;x<16;x++){if(g[y*16+x])continue;if((x>0&&g[y*16+x-1]>1)||(x<15&&g[y*16+x+1]>1)||(y>0&&g[y*16+x-16]>1)||(y<15&&g[y*16+x+16]>1))o[y*16+x]=1}g.set(o)}
-const SZ=[null,{rx:3.4,ry:3,cy:11.8},{rx:4.4,ry:3.8,cy:11},{rx:5.6,ry:4.6,cy:10.2}];
-const ZS=['111','010','111'],ZB=['1111','0010','0100','1111'],SPK=['010','111','010'];
-function critter(st,sp,o){
-  const g=G(),z=SZ[st],cx=8+(o.dx||0),cy=z.cy+(o.dy||0),rx=z.rx+(o.wx||0),ry=z.ry+(o.wy||0);
-  const top=Math.ceil(cy-ry-.5),bot=Math.floor(cy+ry-.5),C=Math.round(cx);
-  blob(g,cx,cy,rx,ry,2);
-  const fm=o.feet||'stand',fy=bot+1,fl=Math.round(cx-rx*.55),fr=Math.round(cx+rx*.55)-1;
-  if(fm!=='tuck'){const a=fm==='walkA'?1:0,b=fm==='walkB'?1:0;P(g,fl-a,fy-b,2);P(g,fl+1-a,fy-b,2);P(g,fr+b,fy-a,2);P(g,fr-1+b,fy-a,2)}
-  const lx=Math.round(cx-rx*.62),rx2=Math.round(cx+rx*.62)-1;
-  if(sp==='cat'){const e=st===1?1:2;for(let k=1;k<=e;k++){P(g,lx,top-k,2);P(g,rx2,top-k,2)}P(g,lx+1,top-1,2);P(g,rx2-1,top-1,2)}
-  else if(sp==='bunny'){for(let k=1;k<=st+1;k++){P(g,C-2,top-k,2);P(g,C+1,top-k,2)}}
-  else if(sp==='bear'){for(const x0 of[lx-1,rx2]){P(g,x0,top-1,2);P(g,x0+1,top-1,2);if(st>1){P(g,x0,top-2,2);P(g,x0+1,top-2,2)}}}
-  else{P(g,C,top-1,2);P(g,C+1,top-2,2);if(st>1)P(g,C-1,top-2,2)}
-  outline(g);
-  const lk=o.look||0,k=st===1?1:2,eh=st===1?1:2,e1=C-1-k+lk,e2=C+k+lk,ey=Math.round(cy-ry*.3),my=ey+eh+(st>1?1:0),em=o.eyes||'open',a=C-1+lk,b=C+lk;
-  const eye=(ex,s)=>{
-    if(em==='open')for(let j=0;j<eh;j++)P(g,ex,ey+j,1);
-    else if(em==='sad')for(let j=0;j<eh;j++)P(g,ex,ey+1+j,1);
-    else if(em==='happy'){if(st===1)P(g,ex,ey,1);else{P(g,ex-1,ey+1,1);P(g,ex,ey,1);P(g,ex+1,ey+1,1)}}
-    else{P(g,ex,ey+1,1);if(st>1)P(g,ex+s,ey+1,1)}};
-  eye(e1,-1);eye(e2,1);
-  const m=(x,y)=>P(g,x,y,1),mo=o.mouth||'smile';
-  if(mo==='smile'){m(a,my);m(b,my);if(st>1){m(a-1,my-1);m(b+1,my-1)}}
-  else if(mo==='open'||mo==='big'){m(a,my);m(b,my);m(a,my+1);m(b,my+1)}
-  else if(mo==='frown'){if(st>1){m(a-1,my+1);m(b+1,my+1)}m(a,my);m(b,my)}
-  else if(mo==='chew'){m(a,my+1);m(b,my+1)}
-  if(o.tear!=null)P(g,e1,ey+eh+1+o.tear,1);
-  if(o.spark)bits(g,Math.min(13,Math.round(cx+rx)),top-2,SPK,2);
-  if(o.z===1)bits(g,12,top-4,ZS,2);
-  if(o.z===2)bits(g,12,top-6,ZB,2);
-  return g}
-function egg(o){
-  const g=G(),cx=8+(o.dx||0),cy=10.6+(o.dy||0),C=Math.round(cx);
-  blob(g,cx,cy,3.4,4.3,2,1);
-  [[-2,0],[1,2],[-1,3],[1,-1]].forEach(([a,b])=>{const x=C+a,y=Math.round(cy)+b;if(x>=0&&x<16&&y>=0&&y<16&&g[y*16+x])g[y*16+x]=1});
-  outline(g);return g}
-const ESPEC=[[{},{dx:1}],[{},{}],[{},{}],[{},{}],[{},{}],[{},{}]];
-const CSPEC=[[{},{wy:-.5,dy:.5}],[{eyes:'happy',mouth:'open'},{eyes:'happy',mouth:'open',dy:-2,feet:'tuck',spark:1}],[{eyes:'sad',mouth:'frown',tear:0},{eyes:'sad',mouth:'frown',tear:1,dy:.5,wy:-.5}],[{feet:'walkA',look:1},{feet:'walkB',dy:-1,look:1}],[{eyes:'happy',mouth:'big'},{eyes:'happy',mouth:'chew',wx:.4}],[{eyes:'closed',mouth:'none',z:1,wy:-.5,dy:.5},{eyes:'closed',mouth:'none',z:2,wy:-.8,dy:.8}]];
-function genSet(sp){const out=[];for(let s=0;s<4;s++)for(let a=0;a<6;a++)for(let f=0;f<2;f++)out.push(s===0?egg(ESPEC[a][f]):critter(s,SPECIES[sp],CSPEC[a][f]));return out}
-
-/* ---------- 32x32 colour critters ---------- */
-const G3=()=>new Uint8Array(1024);
-function P3(g,x,y,c){x=Math.round(x);y=Math.round(y);if(x>=0&&x<32&&y>=0&&y<32)g[y*32+x]=c}
-function bits3(g,x,y,rows,c){rows.forEach((r,j)=>{for(let i=0;i<r.length;i++)if(r[i]==='1')P3(g,x+i,y+j,c)})}
-function blob3(g,cx,cy,rx,ry,R,egg){for(let y=0;y<32;y++)for(let x=0;x<32;x++){const ny=(y+.5-cy)/ry,w=egg&&ny<0?1+ny*.3:1,nx=(x+.5-cx)/(rx*w);if(nx*nx+ny*ny<=1){const s=nx*.45+ny*.75;g[y*32+x]=s>.5?R[0]:s<-.5?R[2]:R[1]}}}
-function outline3(g){const o=g.slice();for(let y=0;y<32;y++)for(let x=0;x<32;x++){if(g[y*32+x])continue;if((x>0&&g[y*32+x-1])||(x<31&&g[y*32+x+1])||(y>0&&g[y*32+x-32])||(y<31&&g[y*32+x+32]))o[y*32+x]=1}g.set(o)}
-const SZ3=[null,{rx:7,ry:6,cy:24},{rx:9,ry:7.5,cy:22.5},{rx:11,ry:9,cy:21}];
-function critter3(st,sp,R,o){
-  const g=G3(),z=SZ3[st],cx=16+(o.dx||0),cy=z.cy+(o.dy||0),rx=z.rx+(o.wx||0),ry=z.ry+(o.wy||0),bt=cy+ry,top=cy-ry,D=[R[0],R[0],R[0]];
-  if(st===3)blob3(g,cx-rx+.5,cy+1,2.2,3.5,R);
-  if(sp==='cat'){const h=st+2;for(const s of[-1,1]){const ex=cx+s*rx*.52;for(let k=0;k<=h;k++){const w=(h-k)*.55;for(let i=-w;i<=w+.01;i+=1)P3(g,ex+i+s*k*.35,top+1-k,R[1])}}}
-  else if(sp==='bunny'){for(const s of[-1,1])blob3(g,cx+s*rx*.35,top-1-st,1.7,3+st,R)}
-  else if(sp==='bear'){for(const s of[-1,1])blob3(g,cx+s*rx*.58,top+1,2+st*.35,2+st*.35,R)}
-  const fm=o.feet||'stand';
-  if(fm!=='tuck'){const a=fm==='walkA',b=fm==='walkB';blob3(g,cx-rx*.45-(a?1:0),bt-.3-(b?1:0),2.2,1.6,D);blob3(g,cx+rx*.45+(b?1:0),bt-.3-(a?1:0),2.2,1.6,D)}
-  blob3(g,cx,cy,rx,ry,R);
-  if(st>=2)blob3(g,cx+1,cy+ry*.5,rx*.5,ry*.38,[R[2],R[2],R[2]]);
-  if(sp==='blob'){P3(g,cx,top-.4,12);P3(g,cx,top-1.4,12);P3(g,cx+1,top-2.4,13);P3(g,cx+2,top-2.4,13);P3(g,cx+1,top-1.4,14);if(st>1){P3(g,cx-1,top-2.4,13);P3(g,cx-2,top-2.4,14)}}
-  outline3(g);
-  const lx=o.look??1,eh=st===1?3:2,e1=Math.round(cx-rx*.4+lx-1),e2=Math.round(cx+rx*.4+lx-1),ey=Math.round(cy-ry*.25),mx=Math.round(cx+lx),my=Math.round(cy+ry*.25),em=o.eyes||'open';
-  const eye=ex=>{
-    if(em==='open'||em==='sad'){const d=em==='sad'?1:0;for(let i=0;i<2;i++)for(let j=0;j<eh;j++)P3(g,ex+i,ey+j+d,1);P3(g,ex,ey+d,32)}
-    else if(em==='happy'){P3(g,ex-1,ey+1,1);P3(g,ex,ey,1);P3(g,ex+1,ey,1);P3(g,ex+2,ey+1,1)}
-    else{P3(g,ex-1,ey+1,1);P3(g,ex,ey+2,1);P3(g,ex+1,ey+2,1);P3(g,ex+2,ey+1,1)}};
-  eye(e1);eye(e2);
-  if(em==='sad'){P3(g,e1,ey-1,1);P3(g,e1+1,ey-2,1);P3(g,e2+1,ey-1,1);P3(g,e2,ey-2,1)}
-  if(o.cheeks){const ck=R[1]===25?5:26;P3(g,e1-1,ey+eh,ck);P3(g,e2+2,ey+eh,ck)}
-  const mo=o.mouth||'smile';
-  if(mo==='smile'){P3(g,mx-1,my,1);P3(g,mx,my+1,1);P3(g,mx+1,my,1)}
-  else if(mo==='open'){P3(g,mx-1,my,1);P3(g,mx,my,1);P3(g,mx+1,my,1);P3(g,mx-1,my+1,1);P3(g,mx,my+1,3);P3(g,mx+1,my+1,1);P3(g,mx,my+2,1)}
-  else if(mo==='frown'){P3(g,mx-1,my+1,1);P3(g,mx,my,1);P3(g,mx+1,my+1,1)}
-  else if(mo==='big'){for(let i=-1;i<=1;i++)for(let j=0;j<3;j++)P3(g,mx+i,my+j,i===0&&j===1?3:1)}
-  else if(mo==='chew'){P3(g,mx-1,my+1,1);P3(g,mx,my+1,1);P3(g,mx+1,my+1,1)}
-  if(o.tear!=null){P3(g,e1,ey+eh+2+o.tear,20);P3(g,e1,ey+eh+3+o.tear,19)}
-  if(o.spark)bits3(g,Math.min(28,cx+rx-1),Math.max(0,top-3),SPK,10);
-  if(o.crumbs){P3(g,mx+3,my+2,28);P3(g,mx+4,my+4,29)}
-  if(o.z===1)bits3(g,Math.min(28,cx+rx-1),Math.max(0,top-4),ZS,19);
-  if(o.z===2)bits3(g,Math.min(28,cx+rx),Math.max(0,top-7),ZB,19);
-  return g}
-function egg3(R,o){
-  const g=G3(),cx=16+(o.dx||0),cy=22+(o.dy||0);
-  blob3(g,cx,cy,6.5,8,[32,11,11],1);
-  [[-3,-3],[2,0],[-1,4],[3,-5]].forEach(([a,b])=>{for(const[i,j]of[[0,0],[1,0],[0,1],[1,1]]){const x=Math.round(cx+a+i),y=Math.round(cy+b+j);if(x>=0&&x<32&&y>=0&&y<32&&g[y*32+x])g[y*32+x]=i+j===2?R[0]:R[1]}});
-  outline3(g);return g}
-const CSPEC3=[[{},{wy:-1,dy:1,wx:.5}],[{eyes:'happy',mouth:'open',cheeks:1},{eyes:'happy',mouth:'open',cheeks:1,dy:-2,feet:'tuck',spark:1}],[{eyes:'sad',mouth:'frown',dy:1,wy:-.5,tear:0},{eyes:'sad',mouth:'frown',dy:1,wy:-.5,tear:1}],[{feet:'walkA'},{feet:'walkB',dy:-1}],[{eyes:'happy',mouth:'big'},{eyes:'happy',mouth:'chew',wx:.5,crumbs:1,cheeks:1}],[{eyes:'closed',mouth:'none',dy:1,wy:-1,z:1},{eyes:'closed',mouth:'none',dy:1.5,wy:-1.5,z:2}]];
-function genSet32(sp){const r=SP_RAMP[sp],R=[3+3*r,4+3*r,5+3*r],out=[];for(let s=0;s<4;s++)for(let a=0;a<6;a++)for(let f=0;f<2;f++)out.push(s===0?egg3(R,ESPEC[a][f]):critter3(s,SPECIES[sp],R,CSPEC3[a][f]));return out}
-const STR={16:[],32:[]};
-const starterRes=(sp,res)=>STR[res][sp]||(STR[res][sp]=res===32?genSet32(sp):genSet(sp));
-const starter=sp=>starterRes(sp,RES());
+/* ---------- the starter habitling: Blob, drawn in the editor (48 frames: 4 stages × 6 states × 2 layers) ---------- */
+const MAIN_LOOK=["~1------122033b1dd8b|02f10200d10120210100b10120410100910120610100810120610100810120410120110100810120110120410100810120610100810120610100910120410100b104006","~1------122033b1dd8b|02v10200d10120210100b101204101009101206101008101206101008101204101201101008101201101204101008101206101008101206101009106005","~1------122033b1dd8b|02f10200d10120210100b10120410100910120610100810120610100810120410120110100810120110120410100810120610100810120410120110100910320110200d101007","~1------122033b1dd8b|02f10200d10120210100b10120410100910120610100810120610100810120410120110100810120110120410100810120610100810120410120110100910320110200d101007","~1------122033b1dd8b|02f10200d10120210100b10120410100910120610100810120610100810120410120110100810120110120410100810120610100810120410120110100910320110200d101007","~1------122033b1dd8b|02f10200d10120210100b10120410100910120610100810120610100810120410120110100810120110120410100810120610100810120410120110100910320110200d101007","~1------122033b1dd8b|02f10200d10120210100b10120410100910120610100810120610100810120410120110100810120110120410100810120610100810120410120110100910320110200d101007","~1------122033b1dd8b|02f10200d10120210100b10120410100910120610100810120610100810120410120110100810120110120410100810120610100810120410120110100910320110200d101007","~1------122033b1dd8b|02f10200d10120210100b10120410100910120610100810120610100810120410120110100810120110120410100810120610100810120410120110100910320110200d101007","~1------122033b1dd8b|02f10200d10120210100b10120410100910120610100810120610100810120410120110100810120110120410100810120610100810120410120110100910320110200d101007","~1------122033b1dd8b|02f10200d10120210100b10120410100910120610100810120610100810120410120110100810120110120410100810120610100810120410120110100910320110200d101007","~1------122033b1dd8b|02f10200d10120210100b10120410100910120610100810120610100810120410120110100810120110120410100810120610100810120410120110100910320110200d101007","~1------122033b1dd8b|03d10100e10120110100b10220110100b101204101009101206101008101201101202101201101008101202102202101008101206101009106005","~1------122033b1dd8b|02x10100e10120110100b10220110100b10120410100910120610100810120110120210120110100810120210220210100810120210220210100910120410100b104006","~1------122033b1dd8b|03d10100e10120110100b10220110100b101204101009101206101008101201101202101201101008101202102202101008101202102202101009106005","~1------122033b1dd8b|02110100e10120110100120100910220110100120300710120410100120100710120110120210120110100810120210220210100810120210220210100810120610100910120410100b104012","~1------122033b1dd8b|03d10100e10120110100b10220110100b101204101009101206101008101206101008101201101202101201101008101201101202101201101009106005","~1------122033b1dd8b|02x10100e10120110100b10220110100b10120410100910120610100810120110120210120110100810120110120210120110100810120110120210120110100910220210200b104006","~1------122033b1dd8b|03910100e10120110100e10120110200b101204101009101206101008101202101202102008101203102201101008101206101009106006","~1------122033b1dd8b|02e10100e10120110100e10120110200b10120410100910120610100810120210120210200810120310220110100810120610100910120410100b10400m","~1------122033b1dd8b|03d10100e10120110100b10220110100b101204101009101201101202101201101008101202102202101008101202102202101008101206101009106005","~1------122033b1dd8b|03t10100e10120110100b102201101009101001101204101001101007101206101007101202101202101202101006101208101007108004","~1------b1dd8b122033|02k10400e10100a20100310100a201101201001104005203101202009201106201007201108201006201108201006201101202102202101201006201108201007208004","~1------b1dd8b122033|03g10300a20100310100a20110120100110300720210120100b201104201009201106201008201106201008201101201102201101201009206005","~1------122033b1dd8b|02f10100110100c10120110120110100b10220110100b101204101009101206101007101208101006101202101202101202101006101202101202101202101006101208101007101206101009106005","~1------122033b1dd8b|01z10100110100c10120110120110100b10220110100b101204101009101206101007101208101006101202101202101202101006101202101202101202101006101208101006101208101007101206101009106005","~1------122033b1dd8b|02f10100110100c10120110120110100b10220110100b101204101009101206101007101208101006101202101202101202101006101202101202101202101006101203102203101007101206101009106005","~1------122033b1dd8b|01j10100110100c101201101201101002201008102201101002203006101204101002201006101201101202101201101007101202101202101202101006101203102203101006101203102203101006101203102203101007101206101009106011","~1------122033b1dd8b|02f10100110100c10120110120110100b10220110100b101204101009101206101007101201102202102201101006101208101006101208101006101208101007101206101009106005","~1------122033b1dd8b|02v10100110100c10120110120110100b10220110100b101204101009101206101007101208101006101208101006101201102202102201101006101202101202101202101007108004","~1------122033b1dd8b|02d10100110100c10120110120110100c10120110300b101204101009101206101007101208101006101208101006101203101202101201101006101203101202101201101007101206101009106005","~1------122033b1dd8b|01v10100110100c10120110120110400910220510100910120610100710120310120210120110100610120310120210120110100610120510120210100610120810100710120610100910120410100b10400m","~1------122033b1dd8b|02f10100110100c10120110120110100b10220110100b101204101009101201101202101201101007101202101202101202101006101203102203101006101203102203101006101203102203101007101206101009106005","~1------122033b1dd8b|02v10100110100c101201101201101007101003102201101003101007101204101009101206101007101208101005101203101202101203101004101203101202101203101005101208101007108004","~1------b1dd8b122033|02410300820100120100310100820110120110120100110300620310120200920110620100720110820100520110a20100420110a20100420110220210220210220100420110a201005201108201007208004","~1------b1dd8b122033|01o10400e10100e10100920100120100210400620110120110120100b20210120100b201104201009201106201007201108201006201108201006201101202102202101201006201108201007208004","~1------122033b1dd8b|01h10200210200910120210220210100810120210220210100810220410200710120810100510120a10100410120210120410120210100310120210320210320210100210120310120110220110120310100310120410220410100410120a101005102202102202102008102002102005","~1------122033b1dd8b|01110200210200910120210220210100810220110220110200710120810100510120210120410120210100410120110320210320110100410120210120110220110120210100310120510220510100210120510220510100310120410220410100410120a101005102202102202102007101201104201101008102004102004","~1------122033b1dd8b|01h10200210200910120210220210100810120210220210100810220410200710120810100510120a10100410120210120410120210100310120210320210320210100210120310120110220110120310100310120410220410100410120a101005102202102202102008102002102005","~1------122033b1dd8b|00l10200210200320100510120210220210100120300410220110220110200220100410120810100510120210120410120210100310120210320210320210100210120310120110220110120310100310120410220410100410120410220410100410120410220410100510120310220310100710120610100810120110420110100810200410200k","~1------122033b1dd8b|01h10200210200910120210220210100810120210220210100810220410200710120810100510120a10100410120110320210320110100310120310120410120310100210120310120410120310100310120a10100410120a101005102202102202102008102002102005","~1------122033b1dd8b|02t10600910120210220210100810120610100710120810100510120a10100310120c10100210120410120210120410100210120210320210320210100310120a10100510a003","~1------122033b1dd8b|01h10200210200910120210220210100810120210220210100810220410200710120810100510120a10100410120310120410120110100310120310320210320110100210120410120110220110120210100310120510220310100410120a101005102202103202101008102003102004","~1------122033b1dd8b|00l10200210200910120210220210100810120210220210100810220410200710120810100510120a10100410120310120410120110100310120310320210320110100210120410120110220110120210100310120510220310100410120a10100510120810100710220510100a10500l","~1------122033b1dd8b|01110200210200910120210220210100810220110220110200710120810100510120210120410120210100410120110320210320110100410120210120110220110120210100310120510220510100210120510220510100310120410220410100410120a101005102202102202102007101201104201101008102004102004","~1------122033b1dd8b|01x10200210200910120210220210100810120210220210100510100210220410200210100410120810100510120a10100310120310120410120310100210120210320210320210100210120310120410120310100310120a101005102202102202102008102002102005","~1------b1dd8b122033|01910300520200220200310100520110220210220100110300420110220210220100820210420200720110820100520110a20100420110a20100320110c20100220110c20100220110c20100220110220310220310220100320110a20100520a003","~1------b1dd8b122033|01810400e10100e10100e10400520600920110220210220100820110620100720110820100520110a20100320110c20100220110c20100220110220310220310220100320110a20100520a003"];
+let MAIN_FR=null;const starterRes=()=>MAIN_FR||(MAIN_FR=decSet(MAIN_LOOK));
+const starter=()=>starterRes();
 
 /* rooms for furniture */
 const CATS=['bedroom','livingroom','bathroom','kitchen'],BCATS=['floor','walls','windows','doors','stairs'],ALLCATS=[...CATS,...BCATS];
@@ -721,12 +630,15 @@ function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if
 function toCollection(it,style){if(S.sets.some(t=>t.kind==='item'&&t.vox===it.vox))return;
   const t={id:uid(),name:it.name,kind:'item',style,cat:okCat(it.cat),wall:!!it.wall,flat:!!it.flat,vox:it.vox,upd:0};S.sets.push(t);persist('set',t)}
 function unstoreAll(){for(const s in STYLES){const d=S.decor[s];if(d&&d.stored&&d.stored.length){d.stored.forEach(it=>toCollection(it,s));d.stored=[];persist('decor',d)}}}
-const SEED_V=3;
+const SEED_V=4;
 function seedStarters(){
   const v=S.seedV|0;if(v>=SEED_V)return;const have=new Set(S.sets.map(t=>t.id)),add=t=>{if(!have.has(t.id))S.sets.push(t)};
-  if(v<1){SP_L.forEach((n,r)=>add({id:'st_c'+r,name:n,kind:'critter',w:16,h:16,sprite:encSet(starterRes(r,16)),upd:1}));
+  if(v<1){SP_L.forEach((n,r)=>add({id:'st_c'+r,name:n,kind:'critter',w:16,h:16,sprite:MAIN_LOOK.slice(),upd:1}));
     [['wall','Plaster wall'],['floor','Striped floor']].forEach(([w,n])=>{const t=defTile(w,'mono16');add({id:'st_'+w,name:n,kind:'tile',style:'mono16',w:t.w,h:t.h,flat:false,sprite:[encF(t.px)],upd:1})})}
   if(v<3){const w=S.sets.find(t=>t.id==='st_v_window');if(w){w.cat='windows';w.wall=true}}
+  /* v4: Blob is the only starter look. Cat, Bunny and Bear leave the collection (habitlings already wearing them keep their look). */
+  if(v>=1&&v<4){for(const id of['st_c1','st_c2','st_c3']){const t=S.sets.find(x=>x.id===id);if(t){S.sets=S.sets.filter(x=>x!==t);persist('set',t,true)}}
+    const b=S.sets.find(x=>x.id==='st_c0');if(b){b.sprite=MAIN_LOOK.slice();b.w=b.h=16;b.name='Blob';persist('set',b)}}
   Object.keys(VLIB).forEach(k=>{const L=VLIB[k];add({id:'st_v_'+k,name:L.n,kind:'item',style:'mono16',cat:L.cat,wall:!!L.wall,flat:!!L.flat,vox:vlib(k),upd:1})});
   S.seedV=SEED_V;saveLocal()}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
@@ -1148,7 +1060,7 @@ function addLevel(pat){const l={id:uid(),x:ROOM.W/2,z:ROOM.D/2,y:0,sw:4,sd:4,pat
 /* ---------- style switching ---------- */
 function renderStyles(){
   $('#styles').innerHTML=Object.entries(STYLES).map(([k,s])=>`<button class="stl" data-act="style" data-s="${k}" aria-pressed="${STYLE===k}"><canvas></canvas><b>${s.name}</b><span>${s.sub}</span></button>`).join('');
-  $('#styles').querySelectorAll('canvas').forEach((c,i)=>{const res=i?32:16,t=pxCv(starterRes(1,res)[FI(2,0,0)]);c.width=c.height=res;const x=c.getContext('2d');x.fillStyle=i?'#c98d5a':PAL[1];x.fillRect(0,0,res,res);x.drawImage(t,0,0)})}
+  $('#styles').querySelectorAll('canvas').forEach((c,i)=>{const res=i?32:16,t=pxCv(starterRes()[FI(2,0,0)]);c.width=c.height=res;const x=c.getContext('2d');x.fillStyle=i?'#c98d5a':PAL[1];x.fillRect(0,0,res,res);x.drawImage(t,0,0)})}
 function applyStyle(s){STYLE=s;decorV++;FC.clear();sel=null;sizeHouse();renderStyles();if(document.body.dataset.view==='editor'&&ED.link&&ED.link.style&&ED.link.style!==s){ED.fr=null;go('house')}}
 
 /* ---------- overlays + toasts ---------- */
@@ -1157,12 +1069,13 @@ function artCanvas(id,w,h,draw){const c=$('#'+id);c.width=w;c.height=h;const x=c
 function cropCv(u,w=16,h=16){let x0=w,y0=h,x1=-1,y1=-1;for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(u[y*w+x]){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y)}
   const c=document.createElement('canvas');c.width=x1-x0+1;c.height=y1-y0+1;c.getContext('2d').drawImage(pxCv(u,w,h),-x0,-y0);return c}
 function renderMenuArt(){
-  const eg=cropCv(starterRes(0,16)[FI(0,0,0)]),kid=cropCv(starterRes(1,16)[FI(1,1,1)]);
+  const B=starterRes(),eg=cropCv(B[FI(0,0,0)]),kid=cropCv(B[FI(1,1,1)]);
   artCanvas('artHatch',eg.width+kid.width+7,Math.max(eg.height,kid.height)+4,x=>{x.drawImage(eg,2,x.canvas.height-2-eg.height);x.drawImage(kid,eg.width+5,x.canvas.height-2-kid.height)});
   const sofa=thumbOf(vlib('sofa')),plant=thumbOf(vlib('plant'));
   artCanvas('artHouse',plant.width+sofa.width+5,Math.max(plant.height,sofa.height)+4,x=>{x.drawImage(plant,2,x.canvas.height-2-plant.height);x.drawImage(sofa,plant.width+3,x.canvas.height-2-sofa.height)});
-  const cs=[0,1,2,3].map(r=>cropCv(starterRes(r,16)[FI(1,0,0)])),cw=Math.max(...cs.map(c=>c.width)),ch=Math.max(...cs.map(c=>c.height));
-  artCanvas('artColl',cw*4+10,ch+4,x=>cs.forEach((c,k)=>x.drawImage(c,2+k*(cw+2)+((cw-c.width)>>1),2+ch-c.height)));
+  /* collection: Blob growing up, Kid to Adult */
+  const cs=[1,2,3].map(st=>cropCv(B[FI(st,0,0)])),ch=Math.max(...cs.map(c=>c.height)),cw=cs.reduce((a,c)=>a+c.width+3,1);
+  artCanvas('artColl',cw+2,ch+4,x=>{let px=3;for(const c of cs){x.drawImage(c,px,2+ch-c.height);px+=c.width+3}});
   /* planner: a habitling beside a short to-do list */
   const pk=cs[0];artCanvas('artPlan',pk.width+30,ch+4,x=>{x.drawImage(pk,2,2+ch-pk.height);x.fillStyle=PAL[2];for(let r=0;r<3;r++){const y=3+r*Math.floor((ch-2)/3);x.fillRect(pk.width+6,y,3,3);x.fillRect(pk.width+11,y+1,r===1?10:15,1)}})}
 /* Save game: the whole state as a JSON file */

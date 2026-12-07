@@ -1,7 +1,7 @@
 /* Habitlings offline support.
    The first visit keeps a copy of the game, its icons, three.js and the font. After that the game opens with no connection.
    The page itself is fetched fresh whenever you're online, so updates arrive on their own; the saved copy is the fallback. */
-const CACHE='habitlings-v1';
+const CACHE='habitlings-v2';
 const THREE_URL='https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
 const FONT_CSS='https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap';
 const LOCAL=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./icon-maskable-512.png','./apple-touch-icon.png'];
