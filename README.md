@@ -31,4 +31,5 @@ On a phone, use the browser's Add to Home Screen to install it as an app (`manif
 - Save and load your whole game as a JSON file: habits, collection, house and settings
 - Settings: sound effects, music and habitling size (1× to 3×)
 - Synthesized sound effects and generative ambient music, all made with Web Audio
-- Double-tap the room and everyone comes running
+- Double-tap the floor or any furniture top and everyone comes running
+- Habitlings jump on and off furniture (higher as they grow), sit on seats, sleep in beds at night and eat at tables. Each piece's role is guessed from its name (sofa, chair, bed, table…) and can be changed in the editor

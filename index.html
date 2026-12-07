@@ -295,7 +295,8 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
       <li>A new habitling arrives as an egg and hatches into a Kid after 30 seconds. To grow (Kid → Teen → Adult) it needs a streak of fed periods: 7 days, 4 weeks or 3 months in a row.</li>
       <li>Miss a period and the streak breaks: it stops growing and drops back one stage (a Kid stays a Kid).</li>
       <li>Each real day is one year of age. Habitlings sleep from 21:00 to 7:00.</li>
-      <li>Drag the room to turn it, move two fingers to slide it and pinch to zoom (with a mouse: right-drag slides, the wheel zooms). To keep a view, use Position camera in Settings. Double-tap the floor and they all come running.</li>
+      <li>Drag the room to turn it, move two fingers to slide it and pinch to zoom (with a mouse: right-drag slides, the wheel zooms). To keep a view, use Position camera in Settings. Double-tap the floor or the top of any furniture and they all come running, jumping up if they can (Kids 3 voxels, Teens 4, Adults 6).</li>
+      <li>They jump on and off furniture, sit on seats, go to bed at night, and walk to a nearby table to eat when you feed them. The game guesses what each piece is from its name; change it in the editor's Actions under “Habitlings use it as”.</li>
       <li>Decorate has two views, picked at the top. <b>Furniture</b>: drag furniture to move it. To redraw something, open it from your Collection. <b>Building</b>: floors, walls, windows, doors, stairs and floor blocks; furniture fades out. Tap the wall or floor to redraw its texture, tap a block to change its size and pattern.</li><li>Use the turn button to rotate the piece you last moved, drop it on the bar at the bottom to put it back in your collection, and use + to add more. Doors snap to a wall and cut an opening. Floor blocks stack on each other or attach to a wall at height; add stairs so habitlings can climb up. The reset button puts back the starter house.</li>
     </ul></div></div>
   <div class="bb"><button class="x" data-act="close" aria-label="Close">✕</button></div>
@@ -589,7 +590,7 @@ function sanLevel(l,style){if(!l||typeof l!=='object')return null;const sw=clamp
   const pat=p&&okWH(p.w|0,p.h|0,style)&&decF(p.px,(p.w|0)*(p.h|0))?{w:p.w|0,h:p.h|0,px:p.px}:null;if(!pat)return null;
   return{id:String(l.id||uid()),x:clamp(+l.x||0,sw/2,ROOM.W-sw/2),z:clamp(+l.z||0,sd/2,ROOM.D-sd/2),y:clamp(Math.round(+l.y||0),0,ROOM.H-1),sw,sd,pat}}
 function sanItem(it){if(!it||typeof it!=='object'||!decVox(it.vox))return null;const cat=it.name==='Window'&&it.cat==='livingroom'?'windows':okCat(it.cat);
-  return{id:String(it.id||uid()),name:String(it.name||'Furniture').slice(0,30),cat,wall:WALLCAT(cat)||!!it.wall,flat:!!it.flat,vox:it.vox,x:clamp(+it.x||0,0,ROOM.W),z:clamp(+it.z||0,0,ROOM.D),y:clamp(Math.round(+it.y||0),0,ROOM.H),u:clamp(+it.u||0,0,Math.max(ROOM.W,ROOM.D)),rot:(it.rot|0)&3,wl:(it.wl|0)&3}}
+  return{id:String(it.id||uid()),name:String(it.name||'Furniture').slice(0,30),cat,wall:WALLCAT(cat)||!!it.wall,flat:!!it.flat,vox:it.vox,use:sanUse(it.use),x:clamp(+it.x||0,0,ROOM.W),z:clamp(+it.z||0,0,ROOM.D),y:clamp(Math.round(+it.y||0),0,ROOM.H),u:clamp(+it.u||0,0,Math.max(ROOM.W,ROOM.D)),rot:(it.rot|0)&3,wl:(it.wl|0)&3}}
 
 /* ---------- drawing helpers ---------- */
 function putPx(cv,u,w,h){if(w==null){w=h=Math.round(Math.sqrt(u.length))}if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const x=cv.getContext('2d'),im=x.createImageData(w,h);for(let i=0;i<u.length;i++){const c=RGB[u[i]];if(c){im.data[i*4]=c[0];im.data[i*4+1]=c[1];im.data[i*4+2]=c[2];im.data[i*4+3]=255}}x.putImageData(im,0,0)}
@@ -611,7 +612,7 @@ const okWH=(w,h,s)=>Number.isInteger(w)&&Number.isInteger(h)&&w>=2&&h>=2&&w<=MAX
 function sanHab(o){if(!o||typeof o!=='object'||!o.id)return null;const per=['day','week','month'].includes(o.per)?o.per:'day',sp=clamp(o.sp|0,0,3);return{id:String(o.id),name:String(o.name||'Habitling').slice(0,24),purpose:String(o.purpose||'').slice(0,90),count:clamp(Math.round(+o.count)||1,1,50),per,sp,born:+o.born||Date.now(),stage:clamp(o.stage|0,0,3),streak:Math.max(0,o.streak|0),best:Math.max(0,o.best|0),prog:Math.max(0,o.prog|0),hist:Array.isArray(o.hist)?o.hist.slice(-14).map(v=>v?1:0):[],feeds:Array.isArray(o.feeds)?o.feeds.filter(Number.isFinite).slice(-500):[],evalFrom:+o.evalFrom||0,hatchP:+o.hatchP||0,hatchAt:+o.hatchAt||((+o.born||Date.now())+30000),...(()=>{const sw=o.sw|0||16,sh=o.sh|0||16;return okWH(sw,sh,'mono16')&&decSet(o.sprite,sw*sh)?{sprite:o.sprite,sw,sh}:{sprite:encSet(starter(sp)),sw:16,sh:16}})(),sv:(o.sv|0)||1,upd:+o.upd||0}}
 function sanSet(o){if(!o||typeof o!=='object'||!o.id)return null;const kind=['critter','item','tile'].includes(o.kind)?o.kind:'critter',base={id:String(o.id),name:String(o.name||'Untitled').slice(0,30),kind,upd:+o.upd||0};
   if(kind==='critter'){if(o.res===32)return null;const w=o.w|0||16,h=o.h|0||16;if(!okWH(w,h,'mono16')||!decSet(o.sprite,w*h))return null;return{...base,w,h,sprite:o.sprite}}
-  if(kind==='item'){if(!decVox(o.vox))return null;return{...base,style:'mono16',cat:okCat(o.cat),wall:!!o.wall,flat:!!o.flat,vox:o.vox}}
+  if(kind==='item'){if(!decVox(o.vox))return null;return{...base,style:'mono16',cat:okCat(o.cat),wall:!!o.wall,flat:!!o.flat,vox:o.vox,use:sanUse(o.use)}}
   if(o.style&&!STYLES[o.style])return null;const style='mono16',w=o.w|0,h=o.h|0;if(!okWH(w,h,style)||!Array.isArray(o.sprite)||!decF(o.sprite[0],w*h))return null;
   if(kind==='tile'&&(w>32*KF(style)||h>32*KF(style)))return null;
   return{...base,style,w,h,flat:!!o.flat,...(kind==='item'?{cat:okCat(o.cat)}:{}),sprite:[o.sprite[0]]}}
@@ -628,7 +629,7 @@ function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if
 /* The starter critters, furniture and textures live in the collection as ordinary items (fixed ids), so they can be edited, copied or deleted like your own. */
 /* Furniture taken out of the house goes back to the collection, unless an identical piece is already there. */
 function toCollection(it,style){if(S.sets.some(t=>t.kind==='item'&&t.vox===it.vox))return;
-  const t={id:uid(),name:it.name,kind:'item',style,cat:okCat(it.cat),wall:!!it.wall,flat:!!it.flat,vox:it.vox,upd:0};S.sets.push(t);persist('set',t)}
+  const t={id:uid(),name:it.name,kind:'item',style,cat:okCat(it.cat),wall:!!it.wall,flat:!!it.flat,vox:it.vox,use:it.use,upd:0};S.sets.push(t);persist('set',t)}
 function unstoreAll(){for(const s in STYLES){const d=S.decor[s];if(d&&d.stored&&d.stored.length){d.stored.forEach(it=>toCollection(it,s));d.stored=[];persist('decor',d)}}}
 const SEED_V=4;
 function seedStarters(){
@@ -748,9 +749,10 @@ const SFX={
   pen:()=>noise(0,.02,.05,4000),
   save:()=>{tone(MN(72),0,.1,'triangle',.16);tone(MN(79),.09,.18,'triangle',.16)},
   err:()=>{tone(180,0,.1,'square',.12);tone(150,.11,.14,'square',.12)},
+  jump:()=>tone([320,760],0,.09,'square',.06),
   turn:()=>{noise(0,.06,.12,1400);tone([350,500],0,.07,'triangle',.1)}};
-let sfxLast=0,sfxN=0;
-function sfx(k){if(!AU||!CONF.sfx||document.hidden)return;const now=performance.now();if(k==='pen'&&now-sfxLast<70)return;sfxLast=now;sfxN++;try{SFX[k]&&SFX[k]()}catch(e){}}
+let sfxLast=0,sfxN=0;const SFXT={};
+function sfx(k){if(!AU||!CONF.sfx||document.hidden)return;const now=performance.now();if(k==='pen'&&now-sfxLast<70)return;if(k==='jump'){if(now-(SFXT.jump||0)<250)return;SFXT.jump=now}sfxLast=now;sfxN++;try{SFX[k]&&SFX[k]()}catch(e){}}
 
 /* ---------- house (3D) ----------
    three.js comes from a CDN. The room is a floor and four walls; walls are drawn one-sided, so the ones between you and the room disappear.
@@ -846,60 +848,101 @@ function levelObj(l){const T=THREE;let o=R3.levels.get(l.id);const key=l.sw+'x'+
   o.mesh.userData.lv=l;o.mesh.position.set(l.x-l.sw/2,l.y,l.z-l.sd/2);return o}
 function setGhost(o,mesh,on){if(o.ghost===on||!mesh)return;o.ghost=on;const m=mesh.material;if(m.userData.at==null)m.userData.at=m.alphaTest;m.transparent=on;m.opacity=on?.2:1;m.alphaTest=on?.01:m.userData.at;m.depthWrite=!on;m.needsUpdate=true}
 
-/* ---------- navigation: a voxel grid of the room. Cells: 0 empty, 1 something you can stand on (levels, floor and stair pieces), 2 an obstacle (furniture, wall pieces).
-   A habitling can stand in an empty cell with ground or a surface below and 2 free cells of headroom, and step to a neighbour up to 1 voxel higher or lower. ---------- */
-const NW=ROOM.W,NH=ROOM.H,ND=ROOM.D,gi=(x,y,z)=>x+NW*(z+ND*y);
+/* ---------- what furniture is for. A piece's role is guessed from its name unless you set it in the editor (use.role);
+   habitlings can jump on top of any piece unless you turn that off (use.climb). ---------- */
+const ROLES=['seat','bed','table','none'],ROLE_L={seat:'Seat',bed:'Bed',table:'Table',none:'Nothing special'};
+const ROLE_RX=[['table',/(nightstand|bedside|night stand|desk|counter|table|dresser|workbench)/i],['bed',/(\bbed|cot\b|mattress|futon|hammock|crib)/i],['seat',/(sofa|couch|chair|bench|stool|ottoman|pouf|seat|settee|loveseat)/i]];
+const guessRole=name=>{for(const[r,rx]of ROLE_RX)if(rx.test(name||''))return r;return'none'};
+const sanUse=u=>{if(!u||typeof u!=='object')return undefined;const o={};if(ROLES.includes(u.role))o.role=u.role;if(typeof u.climb==='boolean')o.climb=u.climb;return Object.keys(o).length?o:undefined};
+const roleOf=it=>it.use&&it.use.role||guessRole(it.name),climbOf=it=>!(it.use&&it.use.climb===false);
+
+/* ---------- navigation: a voxel grid of the room. Cells: 0 empty, 1 something you can stand on (levels, floor and stair pieces, furniture you can climb), 2 an obstacle.
+   A habitling stands in an empty cell with a surface below and 2 free cells of headroom. It walks to a neighbour at the same height, steps 1 voxel,
+   or jumps: up to 3 voxels as a Kid, 4 as a Teen, 6 as an Adult, and down a little further. ---------- */
+const NW=ROOM.W,NH=ROOM.H,ND=ROOM.D,gi=(x,y,z)=>x+NW*(z+ND*y),JUMP=[0,3,4,6],MAXJ=6;
 let NAV=null,navV=-1;
-function nav(){if(NAV&&navV===decorV)return NAV;navV=decorV;const d=DEC(),g=new Uint8Array(NW*NH*ND);
-  const set=(x,y,z,t)=>{if(x>=0&&y>=0&&z>=0&&x<NW&&y<NH&&z<ND){const i=gi(x,y,z);if(t>g[i])g[i]=t}};
-  for(const l of d.levels||[])for(let x=Math.round(l.x-l.sw/2);x<Math.round(l.x+l.sw/2);x++)for(let z=Math.round(l.z-l.sd/2);z<Math.round(l.z+l.sd/2);z++)set(x,l.y,z,1);
-  for(const it of d.items){if(it.wall||it.flat)continue;const m=decVox(it.vox),b=boxOf(it);if(!m||!b)continue;const t=SURF(it.cat)?1:2,r=rotOf(it),c=Math.round(Math.cos(r*Math.PI/2)),s=Math.round(Math.sin(r*Math.PI/2));
+function nav(){if(NAV&&navV===decorV)return NAV;navV=decorV;const d=DEC(),n=NW*NH*ND,g=new Uint8Array(n),own=new Int16Array(n).fill(-1);
+  const set=(x,y,z,t,k)=>{if(x>=0&&y>=0&&z>=0&&x<NW&&y<NH&&z<ND){const i=gi(x,y,z);if(t>g[i])g[i]=t;if(k>=0)own[i]=k}};
+  for(const l of d.levels||[])for(let x=Math.round(l.x-l.sw/2);x<Math.round(l.x+l.sw/2);x++)for(let z=Math.round(l.z-l.sd/2);z<Math.round(l.z+l.sd/2);z++)set(x,l.y,z,1,-1);
+  d.items.forEach((it,k)=>{if(it.wall||it.flat)return;const m=decVox(it.vox),b=boxOf(it);if(!m||!b)return;const t=SURF(it.cat)||(!isBuild(it.cat)&&climbOf(it))?1:2,r=rotOf(it),c=Math.round(Math.cos(r*Math.PI/2)),s=Math.round(Math.sin(r*Math.PI/2));
     for(let z=b.z0;z<=b.z1;z++)for(let y=b.y0;y<=b.y1;y++)for(let x=b.x0;x<=b.x1;x++){if(!m.occ[vi(x,y,z)])continue;const lx=x-(b.x0+b.sx/2)+.5,lz=z-(b.z0+b.sz/2)+.5;
-      set(Math.floor(it.x+lx*c+lz*s),y-b.y0+(it.y||0),Math.floor(it.z-lx*s+lz*c),t)}}
-  const ok=new Uint8Array(NW*NH*ND);
+      set(Math.floor(it.x+lx*c+lz*s),y-b.y0+(it.y||0),Math.floor(it.z-lx*s+lz*c),t,isBuild(it.cat)?-1:k)}});
+  const ok=new Uint8Array(n);
   for(let y=0;y<NH;y++)for(let z=0;z<ND;z++)for(let x=0;x<NW;x++){if(g[gi(x,y,z)])continue;if(y>0&&g[gi(x,y-1,z)]!==1)continue;if((y+1<NH&&g[gi(x,y+1,z)])||(y+2<NH&&g[gi(x,y+2,z)]))continue;
     if(x===0||z===0||x===NW-1||z===ND-1)continue;ok[gi(x,y,z)]=1}
-  for(const a of Object.values(A))a.path=null;
-  return NAV={g,ok}}
+  /* spots for each role: on top of seats and beds, and on the floor or a level right beside a table */
+  const spots={seat:[],bed:[],table:new Map()},roles=d.items.map(it=>it.wall||it.flat||isBuild(it.cat)?'none':roleOf(it));
+  for(let i=0;i<n;i++){if(!ok[i])continue;const y=Math.floor(i/(NW*ND)),r=i%(NW*ND),z=Math.floor(r/NW),x=r%NW;
+    const below=y>0?own[gi(x,y-1,z)]:-1;if(below>=0){const ro=roles[below];if(ro==='seat'||ro==='bed')spots[ro].push(i);continue}
+    for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Z=z+dz;if(X<0||Z<0||X>=NW||Z>=ND)continue;let k=-1;for(let yy=y;yy<=Math.min(NH-1,y+1)&&k<0;yy++){const o=own[gi(X,yy,Z)];if(o>=0&&roles[o]==='table')k=o}if(k>=0){spots.table.set(i,k);break}}}
+  for(const a of Object.values(A)){a.path=null;a.seg=null;if(a.st==='tosit'||a.st==='tobed'||a.st==='sit')a.st='idle';if(a.st==='toeat'){a.st='idle';a.eat=2.6}}
+  return NAV={g,ok,own,spots}}
 const okAt=(x,y,z)=>x>=0&&y>=0&&z>=0&&x<NW&&y<NH&&z<ND&&NAV.ok[gi(x,y,z)];
-function navNbrs(i){const y=Math.floor(i/(NW*ND)),r=i%(NW*ND),z=Math.floor(r/NW),x=r%NW,out=[];
-  for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]])for(const dy of[0,1,-1]){const X=x+dx,Y=y+dy,Z=z+dz;if(!okAt(X,Y,Z))continue;
-    if(dx&&dz&&!(okAt(x+dx,y,z)&&okAt(x,y,z+dz)&&!dy))continue;out.push(gi(X,Y,Z));break}
+/* neighbours: same height first, then the smallest step or jump that lands somewhere you can stand */
+function navNbrs(i,J){const y=Math.floor(i/(NW*ND)),r=i%(NW*ND),z=Math.floor(r/NW),x=r%NW,out=[];
+  for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const X=x+dx,Z=z+dz;
+    if(dx&&dz){if(okAt(X,y,Z)&&okAt(x+dx,y,z)&&okAt(x,y,z+dz))out.push(gi(X,y,Z));continue}
+    if(okAt(X,y,Z)){out.push(gi(X,y,Z));continue}
+    for(let k=1;k<=J+2;k++){if(k<=J&&okAt(X,y+k,Z)){out.push(gi(X,y+k,Z));break}if(okAt(X,y-k,Z)){out.push(gi(X,y-k,Z));break}}}
   return out}
-function bfs(start){const prev=new Int32Array(NW*NH*ND).fill(-2),order=[start];prev[start]=-1;for(let k=0;k<order.length;k++)for(const n of navNbrs(order[k]))if(prev[n]===-2){prev[n]=order[k];order.push(n)}return{prev,order}}
+function bfs(start,J=MAXJ){const prev=new Int32Array(NW*NH*ND).fill(-2),order=[start];prev[start]=-1;for(let k=0;k<order.length;k++)for(const n of navNbrs(order[k],J))if(prev[n]===-2){prev[n]=order[k];order.push(n)}return{prev,order}}
 const nodeXYZ=i=>{const y=Math.floor(i/(NW*ND)),r=i%(NW*ND);return[r%NW,y,Math.floor(r/NW)]};
 /* the standable cell nearest to a point (voxel units) */
 function nearNode(px,py,pz){nav();const x0=Math.floor(px),z0=Math.floor(pz),y0=Math.round(py);let best=-1,bd=1e9;
   for(let r=0;r<8&&best<0;r++)for(let dz=-r;dz<=r;dz++)for(let dx=-r;dx<=r;dx++){if(Math.max(Math.abs(dx),Math.abs(dz))!==r)continue;for(let dy=-3;dy<=3;dy++){if(!okAt(x0+dx,y0+dy,z0+dz))continue;const d=dx*dx+dz*dz+dy*dy*2;if(d<bd){bd=d;best=gi(x0+dx,y0+dy,z0+dz)}}}
   return best}
 function pathTo(prev,goal){const p=[];for(let i=goal;i>=0;i=prev[i])p.push(i);p.reverse();return p.slice(1).map(i=>{const[x,y,z]=nodeXYZ(i);return[(x+.5)*PXU,(z+.5)*PXU,y]})}
-const A={};
+const A={},Jof=h=>JUMP[h.stage]||3;
 function randomNode(ground){nav();const L=[];for(let i=0;i<NAV.ok.length;i++)if(NAV.ok[i]&&(!ground||i<NW*ND))L.push(i);return L.length?L[Math.floor(Math.random()*L.length)]:-1}
-function actor(h){let a=A[h.id];if(!a)a=A[h.id]={x:-1,y:0,h:0,dir:1,sdir:Math.random()<.5?-1:1,st:'idle',t:Math.random()*3,ph:Math.random()*3,eat:0,joy:0,hatch:0,path:null};
+function actor(h){let a=A[h.id];if(!a)a=A[h.id]={x:-1,y:0,h:0,dir:1,sdir:Math.random()<.5?-1:1,st:'idle',t:Math.random()*3,ph:Math.random()*3,eat:0,joy:0,hatch:0,path:null,seg:null};
   if(a.x<0){const n=randomNode(true);const[x,y,z]=n>=0?nodeXYZ(n):[ROOM.W/2,0,ROOM.D/2];a.x=(x+.5)*PXU;a.y=(z+.5)*PXU;a.h=y;a.st='idle'}return a}
 const hereNode=a=>nearNode(a.x/PXU,a.h,a.y/PXU);
-function wander(a){const s=hereNode(a);if(s<0)return false;const{prev,order}=bfs(s);if(order.length<2)return false;const near=order.slice(1,Math.min(order.length,260));a.path=pathTo(prev,near[Math.floor(Math.random()*near.length)]);return a.path.length>0}
-/* follow the path; height moves with the walk, so stairs are climbed */
-function follow(a,sp){const p=a.path&&a.path[0];if(!p){a.path=null;return true}const dx=p[0]-a.x,dy=p[1]-a.y,d=Math.hypot(dx,dy);
-  if(d<=sp){a.x=p[0];a.y=p[1];a.h=p[2];a.path.shift();if(!a.path.length){a.path=null;return true}return false}
-  a.x+=dx/d*sp;a.y+=dy/d*sp;a.h+=(p[2]-a.h)*Math.min(1,sp/d);a.mx=dx;a.my=dy;return false}
+function wander(a,h){const s=hereNode(a);if(s<0)return false;const{prev,order}=bfs(s,Jof(h));if(order.length<2)return false;const near=order.slice(1,Math.min(order.length,260));a.path=pathTo(prev,near[Math.floor(Math.random()*near.length)]);return a.path.length>0}
+/* a path to one of the given spots it can reach: the nearest (within max steps) or a random one */
+function pathToSpot(a,h,spots,nearest,max=1e9){const s=hereNode(a);if(s<0||!spots.length)return null;const{prev,order}=bfs(s,Jof(h)),want=new Set(spots);
+  if(nearest){for(const i of order)if(want.has(i)){const p=pathTo(prev,i);return p.length<=max?p:null}return null}
+  const ok=spots.filter(i=>prev[i]!==-2);return ok.length?pathTo(prev,ok[Math.floor(Math.random()*ok.length)]):null}
+/* follow the path. Height moves with the walk; a step of more than one voxel is a jump, with a little hop arc. */
+function follow(a,sp){const p=a.path&&a.path[0];if(!p){a.path=null;a.seg=null;return true}
+  if(!a.seg){const L=Math.max(.01,Math.hypot(p[0]-a.x,p[1]-a.y)),dh=p[2]-a.h;a.seg={h0:a.h,L,jump:Math.abs(dh)>1.2};if(a.seg.jump)sfx('jump')}
+  const g=a.seg,dx=p[0]-a.x,dy=p[1]-a.y,d=Math.hypot(dx,dy);if(g.jump)sp*=.75;
+  if(d<=sp){a.x=p[0];a.y=p[1];a.h=p[2];a.path.shift();a.seg=null;if(!a.path.length){a.path=null;return true}return false}
+  a.x+=dx/d*sp;a.y+=dy/d*sp;a.mx=dx;a.my=dy;const t=clamp(1-(d-sp)/g.L,0,1),dh=p[2]-g.h0;
+  a.h=g.jump?g.h0+dh*(dh>0?Math.sin(t*Math.PI/2):t*t)+Math.sin(t*Math.PI)*(1+Math.max(0,dh)*.25):g.h0+dh*t;return false}
+function face(a,x,z){a.mx=x*PXU-a.x;a.my=z*PXU-a.y}
 function step(h,a,dt,night,now){
   if(a.hatch>0)a.hatch-=dt;
-  if(h.stage===0||EDIT){a.st='idle';a.path=null;return}
-  nav();
-  if(a.st==='run'){a.t-=dt;if(follow(a,28*dt)||a.t<=0){a.st='idle';a.path=null;a.t=3+Math.random()*3;a.joy=2}return}
+  if(h.stage===0||EDIT){if(a.st==='toeat')a.eat=2.6;a.st='idle';a.path=null;a.seg=null;return}
+  const N=nav();
+  if(a.st==='run'){a.t-=dt;if(follow(a,28*dt)||a.t<=0){a.st='idle';a.path=null;a.seg=null;a.t=3+Math.random()*3;a.joy=2}return}
+  /* fed: walk to the table first, then eat */
+  if(a.st==='toeat'){a.t-=dt;if(!a.path||follow(a,14*dt)||a.t<=0){a.st='idle';a.path=null;a.seg=null;a.eat=2.6;if(a.table)face(a,a.table.x,a.table.z)}return}
   if(a.eat>0){a.eat-=dt;if(a.eat<=0)a.joy=4;return}
   if(a.joy>0)a.joy-=dt;
-  if(night){a.st='idle';return}
+  /* night: go to bed if there's one to reach, otherwise sleep where it is */
+  if(night){if(a.st==='tobed'){if(!a.path||follow(a,9*dt)){a.st='bed';a.path=null;a.seg=null}return}
+    if(a.st!=='bed'){const p=pathToSpot(a,h,N.spots.bed,false);if(p&&p.length){a.path=p;a.st='tobed'}else a.st='bed'}return}
+  if(a.st==='bed'||a.st==='tobed'){a.st='idle';a.path=null;a.seg=null}
   a.t-=dt;
-  if(a.st==='walk'){if(!a.path||follow(a,9*dt)||a.t<=0){a.st='idle';a.path=null;a.t=2+Math.random()*4}}
-  else if(a.t<=0){if(Math.random()<(moodOf(h,now)==='sad'?.3:.65)&&wander(a)){a.st='walk';a.t=14}else a.t=2+Math.random()*3}}
-function animOf(h,a,night,now){if(h.stage===0)return'idle';if(a.st==='run')return'walk';if(a.eat>0)return'eat';if(night)return'sleep';if(a.st==='walk')return'walk';if(a.joy>0)return'happy';return moodOf(h,now)}
+  if(a.st==='walk'||a.st==='tosit'){if(!a.path||follow(a,9*dt)||a.t<=0){const sat=a.st==='tosit'&&!a.path;a.path=null;a.seg=null;if(sat){a.st='sit';a.t=6+Math.random()*10}else{a.st='idle';a.t=2+Math.random()*4}}}
+  else if(a.st==='sit'){if(a.t<=0){a.st='idle';a.t=1+Math.random()*2}}
+  else if(a.t<=0){const sad=moodOf(h,now)==='sad';
+    if(!sad&&Math.random()<.25){const p=pathToSpot(a,h,N.spots.seat,false);if(p){a.path=p;a.st='tosit';a.t=20;if(!p.length){a.path=null}return}}
+    if(Math.random()<(sad?.3:.65)&&wander(a,h)){a.st='walk';a.t=14}else a.t=2+Math.random()*3}}
+function animOf(h,a,night,now){if(h.stage===0)return'idle';if(a.seg&&a.seg.jump)return'happy';if(a.st==='run'||a.st==='toeat'||a.st==='tobed'||a.st==='tosit')return'walk';if(a.eat>0)return'eat';if(night)return'sleep';if(a.st==='walk')return'walk';if(a.joy>0)return'happy';return moodOf(h,now)}
+/* feeding: if a table is close by, it walks over and eats beside it */
+function goEat(h,a){const N=nav(),p=pathToSpot(a,h,[...N.spots.table.keys()],true,40);
+  if(!p){a.eat=2.6;a.st='idle';return}
+  const end=p.length?p[p.length-1]:[a.x,a.y,a.h],node=gi(Math.floor(end[0]/PXU),Math.round(end[2]),Math.floor(end[1]/PXU)),it=DEC().items[N.spots.table.get(node)];
+  a.table=it?{x:it.x,z:it.z}:null;a.path=p.length?p:null;a.seg=null;a.st='toeat';a.t=12;a.eat=0;if(!a.path){a.st='idle';a.eat=2.6;if(a.table)face(a,a.table.x,a.table.z)}}
 let T=0,sel=null,TAPM=null;
-/* Double tap: every hatched habitling finds its way to the spot (p in voxel units). */
+/* Double tap: every hatched habitling finds its way to the spot (p in voxel units), jumping onto furniture if it can.
+   One that can't reach it goes as close as it can get. */
 function callAll(p){const goal=nearNode(p.x,p.y,p.z);if(goal<0)return;const[gx,gy,gz]=nodeXYZ(goal);TAPM={x:(gx+.5)*PXU,y:(gz+.5)*PXU,h:gy,t:.7};sfx('call');
   const spots=bfs(goal).order,list=S.habs.filter(h=>h.stage>0);
-  list.forEach((h,i)=>{const a=actor(h),s=hereNode(a);if(s<0)return;const{prev}=bfs(s),tgt=spots[Math.min(spots.length-1,i*3)];if(prev[tgt]===-2)return;a.path=pathTo(prev,tgt);a.st='run';a.t=10;a.eat=0})}
+  list.forEach((h,i)=>{const a=actor(h),s=hereNode(a);if(s<0)return;const{prev,order}=bfs(s,Jof(h));let tgt=spots[Math.min(spots.length-1,i*3)];
+    if(prev[tgt]===-2){let bd=1e9;for(const n of order){const[x,y,z]=nodeXYZ(n),dd=(x-gx)**2+(z-gz)**2+((y-gy)*1.5)**2;if(dd<bd){bd=dd;tgt=n}}}
+    a.path=pathTo(prev,tgt);a.seg=null;a.st='run';a.t=12;a.eat=0})}
 /* Colliders: each habitling is a circle sized to its body; overlapping ones on the same level are pushed apart, but never off their ground (eggs don't move). */
 const RAD=[3.5,3.5,4.5,6];
 function separate(){const L=S.habs.map(h=>({h,a:A[h.id],r:RAD[h.stage]*CONF.scale,fixed:h.stage===0||(A[h.id]&&A[h.id].path)})).filter(o=>o.a);
@@ -921,7 +964,7 @@ async function init3D(){const T=await T3;
   const POS=[[0,0,0],[ROOM.W,0,0],[ROOM.W,0,ROOM.D],[0,0,ROOM.D]],ROTY=[0,3,2,1];
   const walls=[],skirt=[];for(let k=0;k<4;k++){const m=new T.MeshBasicMaterial();m.userData.base=.86;const w=new T.Mesh(new T.BufferGeometry(),m);w.position.set(...POS[k]);w.rotation.y=ROTY[k]*Math.PI/2;w.userData.k=k;sc.add(w);walls.push(w);
     const g=new T.Group();g.position.copy(w.position);g.rotation.copy(w.rotation);sc.add(g);skirt.push(g)}
-  const ring=new T.Mesh(new T.RingGeometry(.8,1,24).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:PAL[2],transparent:true,depthWrite:false}));ring.visible=false;sc.add(ring);
+  const ring=new T.Mesh(new T.RingGeometry(.8,1,24).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:PAL[2],transparent:true,depthWrite:false,depthTest:false}));ring.renderOrder=999;ring.visible=false;sc.add(ring);
   const selBox=new T.BoxHelper(undefined,new T.Color(PAL[2]));selBox.visible=false;sc.add(selBox);
   R3={T,r,sc,cam,floor,walls,skirt,skirtMat,ring,selBox,items:new Map(),levels:new Map(),habs:new Map(),ray:new T.Raycaster(),decV:-1,tiles:'',tint:null};
   sizeHouse()}
@@ -977,8 +1020,8 @@ function renderBar(){
 /* picking */
 function rayAt(cx,cy){const r=hc.getBoundingClientRect();R3.ray.setFromCamera({x:(cx-r.left)/r.width*2-1,y:-((cy-r.top)/r.height)*2+1},R3.cam);return R3.ray}
 /* the first thing you can stand on under the pointer: floor, a level or a floor/stairs piece (voxel units) */
-function surfaceAt(cx,cy,skip){const objs=[R3.floor];for(const o of R3.levels.values())if(o.mesh!==skip)objs.push(o.mesh);
-  for(const it of DEC().items)if(SURF(it.cat)){const o=R3.items.get(it.id);if(o&&o.mesh&&o.mesh!==skip)objs.push(o.mesh)}
+function surfaceAt(cx,cy,skip,all){const objs=[R3.floor];for(const o of R3.levels.values())if(o.mesh!==skip)objs.push(o.mesh);
+  for(const it of DEC().items)if(SURF(it.cat)||(all&&!it.wall)){const o=R3.items.get(it.id);if(o&&o.mesh&&o.mesh!==skip)objs.push(o.mesh)}
   const h=rayAt(cx,cy).intersectObjects(objs,false)[0];return h?{p:h.point,o:h.object}:null}
 /* what a tap lands on. Things that don't take part in this mode still block the ray. */
 function hitTest(cx,cy){if(!R3)return null;const ray=rayAt(cx,cy),objs=[],build=EDIT&&HMODE==='build';
@@ -1034,7 +1077,7 @@ function hEnd(e){if(!HP.has(e.pointerId))return;HP.delete(e.pointerId);const p=p
   const hit=p.hit;
   if(CAMM)return;
   if(!EDIT){const now=performance.now();
-    if(lastTap&&now-lastTap.t<320&&Math.hypot(p.x-lastTap.x,p.y-lastTap.y)<40){clearTimeout(tapT);lastTap=null;const s=surfaceAt(p.x,p.y);if(s)callAll(s.p);return}
+    if(lastTap&&now-lastTap.t<320&&Math.hypot(p.x-lastTap.x,p.y-lastTap.y)<40){clearTimeout(tapT);lastTap=null;const s=surfaceAt(p.x,p.y,null,true);if(s)callAll(s.p);return}
     lastTap={t:now,x:p.x,y:p.y};clearTimeout(tapT);if(hit&&hit.type==='hab'){sfx('tap');const id=hit.h.id;tapT=setTimeout(()=>openDetail(id),300)}return}
   if(!hit||p.btn||hit.type==='none')return;
   if(hit.type==='level'){openBlock(hit.lv);return}
@@ -1177,7 +1220,7 @@ function renderDetail(){
 function feed(h){
   if(h.stage===0)return;
   const now=Date.now(),a=actor(h);h.feeds.push(now);
-  a.eat=2.6;a.st='idle';sfx('feed');if(paceInfo(h,now).f===h.count)toast(`${h.name} is full ${PERW[h.per]}.`);
+  goEat(h,a);sfx('feed');if(paceInfo(h,now).f===h.count)toast(`${h.name} is full ${PERW[h.per]}.`);
   persist('hab',h);renderBar();if(ovOpen('ovD'))renderDetail();if(ovOpen('ovP'))renderPlanner()}
 
 /* ---------- planner ----------
@@ -1196,7 +1239,7 @@ function renderPlanner(){const box=$('#pBody');if(!box)return;const now=Date.now
     const only=list.length===all.length&&k==='rest';return`<section>${only?'':`<h3>${l}</h3>`}${list.map(card).join('')}</section>`}).join('');
   box.querySelectorAll('canvas[data-hid]').forEach(c=>{const h=byId(c.dataset.hid);if(!h)return;const src=habCv(h,FI(h.stage,0,0));c.width=src.width;c.height=src.height;c.getContext('2d').drawImage(src,0,0)})}
 /* ---------- add furniture ---------- */
-function addItem(vox,name,flat,cat,wall){cat=okCat(cat);const it={id:uid(),name,cat,wall:WALLCAT(cat)||!!wall,flat:!!flat,vox,x:ROOM.W/2,z:ROOM.D/2,y:cat==='doors'||!(WALLCAT(cat)||wall)?0:6,u:ROOM.W/2,rot:0,wl:0};if(it.wall){const k=[0,1,2,3].find(wallShown);it.wl=k==null?0:k}settle(it);DEC().items.push(it);decorChanged();return it}
+function addItem(vox,name,flat,cat,wall,use){cat=okCat(cat);const it={id:uid(),name,cat,wall:WALLCAT(cat)||!!wall,flat:!!flat,vox,use:sanUse(use),x:ROOM.W/2,z:ROOM.D/2,y:cat==='doors'||!(WALLCAT(cat)||wall)?0:6,u:ROOM.W/2,rot:0,wl:0};if(it.wall){const k=[0,1,2,3].find(wallShown);it.wl=k==null?0:k}settle(it);DEC().items.push(it);decorChanged();return it}
 let fCat='livingroom';
 const trayTabs=()=>HMODE==='build'?[...BCATS,'levels']:CATS;
 function openAddFurn(){renderAddFurn();openOv('ovF')}
@@ -1224,7 +1267,7 @@ const curI=()=>ED.kind==='critter'?FI(ED.st,ED.an,ED.f):0;
 const targets=()=>ED.kind==='critter'&&ED.both?[FI(ED.st,ED.an,0),FI(ED.st,ED.an,1)]:[curI()];
 document.querySelectorAll('[data-ico]').forEach(b=>b.innerHTML=svg(b.dataset.ico));
 function edOpen(o){
-  if(o.kind==='item'){ED.vox=centerVox(o.vox||newVox());EVC.tx=EVC.ty=EVC.tz=0;ED.wall=!!o.wall||WALLCAT(okCat(o.cat));o={...o,fr:[new Uint8Array(4)],w:2,h:2}}
+  if(o.kind==='item'){ED.use=sanUse(o.use);ED.vox=centerVox(o.vox||newVox());EVC.tx=EVC.ty=EVC.tz=0;ED.wall=!!o.wall||WALLCAT(okCat(o.cat));o={...o,fr:[new Uint8Array(4)],w:2,h:2}}
   ED.kind=o.kind;ED.cat=okCat(o.cat);ED.fr=o.fr.map(u=>u.slice());ED.w=o.w||Math.round(Math.sqrt(o.fr[0].length));ED.h=o.h||ED.w;ED.n=ED.w;ED.name=o.name;ED.src=o.src||{kind:'new'};ED.link=o.link||null;ED.flat=!!o.flat;ED.from=o.from||ED.from;
   ED.undo=[];ED.redo=[];ED.dirty=false;ED.f=0;ED.playing=false;ED.moveSnap=null;if(o.st!=null)ED.st=o.st;if(ED.kind!=='critter'){ED.st=1;ED.an=0}if(ED.st===0)ED.an=0;
   ED.style=ED.link&&ED.link.style?ED.link.style:o.style||STYLE;
@@ -1324,7 +1367,7 @@ function applyLink(){
   const L=ED.link;if(!L)return;
   if(L.type==='hab'){const h=S.habs.find(x=>x.id===L.id);if(!h)return;h.sprite=encSet(ED.fr);h.sw=ED.w;h.sh=ED.h;h.sv++;persist('hab',h);return}
   const d=S.decor[L.style];
-  if(L.type==='item'){const it=d.items.find(x=>x.id===L.id);if(!it)return;if(!voxBox(ED.vox))return;if(ED.wall&&!it.wall){it.wl=0;it.u=ROOM.W/2;it.y=3}it.vox=encVox(ED.vox);it.wall=ED.wall||WALLCAT(ED.cat);it.flat=ED.flat;it.cat=ED.cat;it.name=(ED.name||'Furniture').slice(0,30);settle(it)}
+  if(L.type==='item'){const it=d.items.find(x=>x.id===L.id);if(!it)return;if(!voxBox(ED.vox))return;if(ED.wall&&!it.wall){it.wl=0;it.u=ROOM.W/2;it.y=3}it.vox=encVox(ED.vox);it.use=sanUse(ED.use);it.wall=ED.wall||WALLCAT(ED.cat);it.flat=ED.flat;it.cat=ED.cat;it.name=(ED.name||'Furniture').slice(0,30);settle(it)}
   else d[L.type]={w:ED.w,h:ED.h,px:encF(ED.fr[0])};
   decorV++;persist('decor',d)}
 let linkT=null;const queueLink=()=>{clearTimeout(linkT);linkT=setTimeout(applyLink,250)};
@@ -1648,6 +1691,10 @@ function renderLayers(){
   <div style="display:grid;gap:6px">${(s===0?['Idle']:ANIM_L).map((n,a)=>`<button class="lrow" data-act="pickState" data-i="${a}" aria-pressed="${ED.st===s&&ED.an===a}"><canvas></canvas>${n}</button>`).join('')}</div>`;
   dd.querySelectorAll('.ltab canvas').forEach((c,i)=>putPx(c,ED.fr[FI(i,0,0)],ED.w,ED.h));
   dd.querySelectorAll('.lrow canvas').forEach((c,a)=>putPx(c,ED.fr[FI(s,a,0)],ED.w,ED.h))}
+/* what habitlings do with a piece: for furniture standing on the floor only */
+function useHTML(){if(isBuild(ED.cat)||ED.wall||ED.flat)return'';const u=ED.use||{},g=guessRole(ED.name);
+  return`<label class="f">Habitlings use it as<select id="eRole"><option value=""${u.role?'':' selected'}>Guess from the name (${ROLE_L[g]})</option>${ROLES.map(r=>`<option value="${r}"${u.role===r?' selected':''}>${ROLE_L[r]}</option>`).join('')}</select></label>
+  <label class="ck"><input type="checkbox" id="eClimb"${u.climb===false?'':' checked'}> Habitlings can jump on top</label><p class="meta">Seats get sat on, beds slept in at night, and fed habitlings walk to a nearby table to eat.</p>`}
 function renderActions(){
   const dd=$('#ddAct'),k=ED.kind,mx=MAXW(ED.style),my=MAXH(ED.style);
   let h=`<div class="ahead"><h3>Actions</h3><div class="row"><button class="ib" data-act="share" aria-label="Share" title="Share">${svg('share')}</button><button class="ib" data-act="download" aria-label="Download image" title="Download image">${svg('download')}</button><button class="ib" data-act="help" aria-label="Help" title="Help">${svg('help')}</button></div></div>
@@ -1656,15 +1703,18 @@ function renderActions(){
   <div class="sect"><b>Colours</b><div class="row"><button class="b" data-act="colTool" data-t="replace">Replace colour</button><button class="b" data-act="colTool" data-t="match">Match colour</button><button class="b" data-act="colTool" data-t="hue">Hue</button></div></div>`;
   if(k==='critter')h+=`<div class="sect"><b>Canvas</b><div class="kv"><span>Width</span><div class="row"><button class="tb" data-act="grow" data-d="-4,0" aria-label="Narrower">−</button><input type="number" id="eW" value="${ED.w}" min="2" max="${mx}" style="width:72px"><button class="tb" data-act="grow" data-d="4,0" aria-label="Wider">+</button></div><span>Height</span><div class="row"><button class="tb" data-act="grow" data-d="0,-4" aria-label="Shorter">−</button><input type="number" id="eH" value="${ED.h}" min="2" max="${my}" style="width:72px"><button class="tb" data-act="grow" data-d="0,4" aria-label="Taller">+</button></div></div><button class="b" data-act="resize">Apply size</button><p class="meta">Up to ${mx}×${my}. The drawing stays anchored at the bottom middle${k==='critter'?', and every stage and state is resized together':''}.</p></div>`;
   if(k==='item'){const og=(l,cs)=>`<optgroup label="${l}">${cs.map(c=>`<option value="${c}"${ED.cat===c?' selected':''}>${CAT_L[c]}</option>`).join('')}</optgroup>`;
-    h+=`<label class="f">Category<select id="eCat">${og('Furniture',CATS)}${og('Building',BCATS)}</select></label><label class="ck"><input type="checkbox" id="eFlat"${ED.flat?' checked':''}> Lies flat on the floor, like a rug</label>`+(WALLCAT(ED.cat)?`<p class="meta">${CAT_L[ED.cat]} always go on a wall.${ED.cat==='doors'?' They stand on the floor and cut an opening in the wall.':''}</p>`:`<label class="ck"><input type="checkbox" id="eWall"${ED.wall?' checked':''}> Hangs on a wall</label>`)+(ED.link?'':`<button class="b y" data-act="placeItem">Add to house</button>`)}
+    h+=`<label class="f">Category<select id="eCat">${og('Furniture',CATS)}${og('Building',BCATS)}</select></label><label class="ck"><input type="checkbox" id="eFlat"${ED.flat?' checked':''}> Lies flat on the floor, like a rug</label>`+(WALLCAT(ED.cat)?`<p class="meta">${CAT_L[ED.cat]} always go on a wall.${ED.cat==='doors'?' They stand on the floor and cut an opening in the wall.':''}</p>`:`<label class="ck"><input type="checkbox" id="eWall"${ED.wall?' checked':''}> Hangs on a wall</label>`)+useHTML()+(ED.link?'':`<button class="b y" data-act="placeItem">Add to house</button>`)}
   if(k==='tile'&&!ED.link)h+=`<div class="row"><button class="b y" data-act="useWall">Use as wall</button><button class="b y" data-act="useFloor">Use as floor</button></div>`;
   if(k==='critter')h+=`<label class="ck"><input type="checkbox" id="eOnion"${ED.onion?' checked':''}> Show the other layer faintly</label>`;
   if(PEN.seen)h+=`<label class="ck"><input type="checkbox" id="ePen"${PEN.on?' checked':''}> Pencil mode: only the Pencil draws, fingers move and zoom</label>`;
   dd.innerHTML=h;$('#eName').value=ED.name||'';
   $('#eName').addEventListener('input',e=>{ED.name=e.target.value;markDirty()});
   const ct=$('#eCat');if(ct)ct.addEventListener('change',e=>{ED.cat=okCat(e.target.value);if(WALLCAT(ED.cat))ED.wall=true;markDirty();renderActions()});
-  const fl=$('#eFlat');if(fl)fl.addEventListener('change',e=>{ED.flat=e.target.checked;markDirty()});
-  const wl=$('#eWall');if(wl)wl.addEventListener('change',e=>{ED.wall=e.target.checked;markDirty()});
+  const fl=$('#eFlat');if(fl)fl.addEventListener('change',e=>{ED.flat=e.target.checked;markDirty();renderActions()});
+  const wl=$('#eWall');if(wl)wl.addEventListener('change',e=>{ED.wall=e.target.checked;markDirty();renderActions()});
+  const ro=$('#eRole');if(ro)ro.addEventListener('change',e=>{const u={...(ED.use||{})};if(e.target.value)u.role=e.target.value;else delete u.role;ED.use=sanUse(u);markDirty()});
+  const cl=$('#eClimb');if(cl)cl.addEventListener('change',e=>{const u={...(ED.use||{})};if(e.target.checked)delete u.climb;else u.climb=false;ED.use=sanUse(u);markDirty()});
+  if(ro){const nm=$('#eName');nm.addEventListener('input',()=>{const o=ro.querySelector('option[value=""]');if(o)o.textContent=`Guess from the name (${ROLE_L[guessRole(nm.value)]})`})}
   const on=$('#eOnion');if(on)on.addEventListener('change',e=>{ED.onion=e.target.checked;drawEd()});
   const pn=$('#ePen');if(pn)pn.addEventListener('change',e=>{PEN.on=e.target.checked;savePen();flash(PEN.on?'Pencil mode on':'Pencil mode off: fingers draw too')})}
 $('#penSize').addEventListener('input',e=>{const v=+e.target.value;if(ED.tool==='erase')ED.era=v;else ED.pen=v;$('#penVal').textContent=v+'px'});
@@ -1718,7 +1768,7 @@ function edSave(copy){
   const name=(ED.name||'').trim().slice(0,30)||'Untitled';ED.name=name;
   let t=!copy&&ED.src.kind==='set'?S.sets.find(x=>x.id===ED.src.id&&x.kind===ED.kind):null;
   if(ED.kind==='item'&&!voxBox(ED.vox)){toast('Add at least one voxel first.');return}
-  const body=ED.kind==='critter'?{w:ED.w,h:ED.h,sprite:encSet(ED.fr)}:ED.kind==='item'?{style:ED.style,cat:ED.cat,wall:!!ED.wall,flat:!!ED.flat,vox:encVox(ED.vox)}:{style:ED.style,w:ED.w,h:ED.h,flat:false,sprite:[encF(ED.fr[0])]};
+  const body=ED.kind==='critter'?{w:ED.w,h:ED.h,sprite:encSet(ED.fr)}:ED.kind==='item'?{style:ED.style,cat:ED.cat,wall:!!ED.wall,flat:!!ED.flat,vox:encVox(ED.vox),use:sanUse(ED.use)}:{style:ED.style,w:ED.w,h:ED.h,flat:false,sprite:[encF(ED.fr[0])]};
   if(t)Object.assign(t,{name},body);else{t={id:uid(),name:copy&&ED.src.kind==='set'?name+' copy':name,kind:ED.kind,...body,upd:0};S.sets.push(t)}
   persist('set',t);if(!ED.link)ED.src={kind:'set',id:t.id};ED.dirty=false;closeDrops();renderEd();sfx('save');toast(`Saved “${t.name}” to your collection.`)}
 ec.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
@@ -1752,11 +1802,11 @@ function openOpen(kind=VIEW==='editor'?tabOf(ED.kind,ED.cat):'critter'){
    Importing only ever adds. A name already in use gets the next free number: Sofa, Sofa 2, Sofa 3… */
 function objOut(t){const o={kind:t.kind,name:t.name};
   if(t.kind==='critter')Object.assign(o,{w:t.w,h:t.h,frames:t.sprite});
-  else if(t.kind==='item')Object.assign(o,{category:okCat(t.cat),wall:!!t.wall,flat:!!t.flat,voxels:t.vox});
+  else if(t.kind==='item')Object.assign(o,{category:okCat(t.cat),wall:!!t.wall,flat:!!t.flat,voxels:t.vox,...(t.use?{use:t.use}:{})});
   else Object.assign(o,{w:t.w,h:t.h,pixels:t.sprite[0]});return o}
-const objIn=o=>o&&typeof o==='object'?sanSet({id:'x',kind:o.kind,name:o.name,w:o.w,h:o.h,sprite:o.kind==='tile'?[o.pixels]:o.frames,cat:o.category,wall:o.wall,flat:o.flat,vox:o.voxels,style:'mono16'}):null;
+const objIn=o=>o&&typeof o==='object'?sanSet({id:'x',kind:o.kind,name:o.name,w:o.w,h:o.h,sprite:o.kind==='tile'?[o.pixels]:o.frames,cat:o.category,wall:o.wall,flat:o.flat,vox:o.voxels,use:o.use,style:'mono16'}):null;
 function edObj(){const name=((ED.name||'').trim()||'Shared').slice(0,30);
-  return ED.kind==='critter'?{kind:'critter',name,w:ED.w,h:ED.h,sprite:encSet(ED.fr)}:ED.kind==='item'?{kind:'item',name,cat:ED.cat,wall:!!ED.wall,flat:!!ED.flat,vox:encVox(ED.vox)}:{kind:'tile',name,w:ED.w,h:ED.h,sprite:[encF(ED.fr[0])]}}
+  return ED.kind==='critter'?{kind:'critter',name,w:ED.w,h:ED.h,sprite:encSet(ED.fr)}:ED.kind==='item'?{kind:'item',name,cat:ED.cat,wall:!!ED.wall,flat:!!ED.flat,vox:encVox(ED.vox),use:sanUse(ED.use)}:{kind:'tile',name,w:ED.w,h:ED.h,sprite:[encF(ED.fr[0])]}}
 const objJSON=t=>JSON.stringify({format:'habitlings-object',version:1,object:objOut(t)});
 const collJSON=()=>JSON.stringify({format:'habitlings-collection',version:1,exported:new Date().toISOString(),objects:S.sets.map(objOut)},null,1);
 function uniqueName(name){const used=new Set(S.sets.map(t=>t.name.toLowerCase()));if(!used.has(name.toLowerCase()))return name;
@@ -1810,7 +1860,7 @@ const ACT={
   fCat:b=>{fCat=b.dataset.c;renderAddFurn()},
   useTileSet:b=>{const t=S.sets.find(x=>x.id===b.dataset.id);if(!t)return;const w=b.dataset.w;DEC()[w]={w:t.w,h:t.h,px:t.sprite[0]};decorChanged();closeOv('ovF');sfx('drop');toast(`${t.name} is now your ${w}.`)},
 
-  addSet:b=>{const t=S.sets.find(x=>x.id===b.dataset.id);if(!t)return;const it=addItem(t.vox,t.name,t.flat,t.cat,t.wall);sel={it};renderBar();closeOv('ovF');toast(`${t.name} added. Drag it into place.`)},
+  addSet:b=>{const t=S.sets.find(x=>x.id===b.dataset.id);if(!t)return;const it=addItem(t.vox,t.name,t.flat,t.cat,t.wall,t.use);sel={it};renderBar();closeOv('ovF');toast(`${t.name} added. Drag it into place.`)},
   openEditor:()=>{closeOv('ovSet');ED.fr=null;ED.from='settings';go('editor')},
   collection:()=>{closeOv('ovSet');openOpen('critter')},
   planner:()=>{closeOv('ovSet');runEval();renderPlanner();openOv('ovP')},
@@ -1857,12 +1907,12 @@ const ACT={
   resetHouse:b=>{if(!b.dataset.armed){b.dataset.armed=1;b.style.background='var(--m)';b.style.color='var(--n)';toast('Tap reset again to put back the starter house.');setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.style.background=b.style.color=''}},3000);return}
     delete b.dataset.armed;b.style.background=b.style.color='';S.decor[STYLE]=defaultDecor(STYLE);decorChanged();sel=null;renderBar();toast('The house is back to the starter house.')},
   download:()=>downloadPng(),
-  placeItem:()=>{if(ED.style!==STYLE){toast(`This piece is for the ${STYLES[ED.style].name} house. Switch style in Settings to place it.`);return}if(!voxBox(ED.vox)){toast('Add at least one voxel first.');return}const it=addItem(encVox(ED.vox),($('#eName').value.trim()||'Furniture'),ED.flat,ED.cat,ED.wall);ED.link={type:'item',id:it.id,style:STYLE};ED.from='house';EDIT=true;sel={it};renderEd();toast('Added to the house. Tap ← Done and drag it into place.')},
+  placeItem:()=>{if(ED.style!==STYLE){toast(`This piece is for the ${STYLES[ED.style].name} house. Switch style in Settings to place it.`);return}if(!voxBox(ED.vox)){toast('Add at least one voxel first.');return}const it=addItem(encVox(ED.vox),($('#eName').value.trim()||'Furniture'),ED.flat,ED.cat,ED.wall,ED.use);ED.link={type:'item',id:it.id,style:STYLE};ED.from='house';EDIT=true;sel={it};renderEd();toast('Added to the house. Tap ← Done and drag it into place.')},
   useWall:()=>useTile('wall'),useFloor:()=>useTile('floor'),
   save:()=>edSave(false),saveCopy:()=>edSave(true),
   open:()=>openOpen(),
   oKind:b=>openOpen(b.dataset.k),
-  oSet:b=>{const t=S.sets.find(x=>x.id===b.dataset.id);if(!t)return;if(t.kind==='critter')edOpen({kind:'critter',fr:decSet(t.sprite,t.w*t.h),w:t.w,h:t.h,name:t.name,src:{kind:'set',id:t.id}});else if(t.kind==='item')edOpen({kind:'item',vox:openVox(t.vox),cat:t.cat,flat:t.flat,wall:t.wall,style:t.style,name:t.name,src:{kind:'set',id:t.id}});else edOpen({kind:t.kind,fr:[decF(t.sprite[0],t.w*t.h)],w:t.w,h:t.h,flat:t.flat,cat:t.cat,style:t.style,name:t.name,src:{kind:'set',id:t.id}});collDone()},
+  oSet:b=>{const t=S.sets.find(x=>x.id===b.dataset.id);if(!t)return;if(t.kind==='critter')edOpen({kind:'critter',fr:decSet(t.sprite,t.w*t.h),w:t.w,h:t.h,name:t.name,src:{kind:'set',id:t.id}});else if(t.kind==='item')edOpen({kind:'item',vox:openVox(t.vox),use:t.use,cat:t.cat,flat:t.flat,wall:t.wall,style:t.style,name:t.name,src:{kind:'set',id:t.id}});else edOpen({kind:t.kind,fr:[decF(t.sprite[0],t.w*t.h)],w:t.w,h:t.h,flat:t.flat,cat:t.cat,style:t.style,name:t.name,src:{kind:'set',id:t.id}});collDone()},
   oDup:b=>{const i=S.sets.findIndex(x=>x.id===b.dataset.id);if(i<0)return;const t=S.sets[i],c=JSON.parse(JSON.stringify(t));c.id=uid();c.name=(t.name.slice(0,25)+' copy');c.upd=0;S.sets.splice(i+1,0,c);persist('set',c);openOpen(openKind);toast(`Made “${c.name}”.`)},
   oDel:b=>{const t=S.sets.find(x=>x.id===b.dataset.id);if(!t)return;
     if(!b.dataset.armed){document.querySelectorAll('#oBody .del[data-armed]').forEach(x=>{delete x.dataset.armed;x.innerHTML=svg('trash')});b.dataset.armed=1;b.textContent='Delete';b.setAttribute('aria-label',`Confirm delete ${t.name}`);setTimeout(()=>{if(b.isConnected&&b.dataset.armed){delete b.dataset.armed;b.innerHTML=svg('trash');b.setAttribute('aria-label',`Delete ${t.name}`)}},3000);return}
