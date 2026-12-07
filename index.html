@@ -159,7 +159,7 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
 .einfo{position:absolute;left:14px;top:70px;margin:0;font-size:13px;color:var(--m2);pointer-events:none;z-index:2;max-width:calc(100% - 28px)}
 .eflash{position:absolute;left:0;right:0;margin:0 auto;width:max-content;top:100px;background:var(--m);color:var(--n);padding:5px 14px;border-radius:999px;font-weight:600;font-size:14px;z-index:7;pointer-events:none;opacity:0;transition:opacity .2s}.eflash.on{opacity:1}
 .tray{position:absolute;left:0;right:0;margin:0 auto;width:max-content;max-width:calc(100% - 12px);bottom:max(16px,env(safe-area-inset-bottom));display:none;align-items:center;gap:6px;padding:8px;background:rgba(18,32,51,.96);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 36px rgba(0,0,0,.45);z-index:4;flex-wrap:nowrap}
-.tray.on{display:flex}
+.tray.on{display:flex}.tb.desel[hidden]{display:none}
 .tray input[type=range]{width:min(150px,24vw);accent-color:var(--m)}
 .tray .val{min-width:36px;text-align:center;font-weight:600;font-size:14px}
 .tb{min-width:42px;height:42px;display:grid;place-items:center;border:0;border-radius:12px;background:var(--n2);color:var(--m);cursor:pointer;padding:0 10px;font-weight:600;font-size:15px}
@@ -210,6 +210,7 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
       <button class="ei" data-act="edBack" aria-label="Close" title="Close" data-ico="close"></button>
       <button class="ei" data-act="ddToggle" data-dd="ddAct" id="bAct" aria-label="Actions" title="Actions" aria-expanded="false" data-ico="wrench"></button>
       <button class="ei" data-act="tool" data-t="move" aria-label="Move" title="Move" data-ico="move"></button>
+      <button class="ei" data-act="tool" data-t="select" id="bSel" aria-label="Selection" title="Selection" data-ico="select"></button>
     </div>
     <div class="eg">
       <button class="ei" data-act="tool" data-t="pen" aria-label="Pencil" title="Pencil" data-ico="pencil"></button>
@@ -227,6 +228,7 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
     <button class="tb" data-act="undo" aria-label="Undo" data-ico="undo"></button><button class="tb" data-act="redo" aria-label="Redo" data-ico="redo"></button>
     <button class="tb crit" data-act="layerFlip" id="bFrame" aria-label="Switch layer">1</button>
     <button class="tb crit" data-act="play" id="bPlay" aria-label="Play animation" data-ico="play"></button>
+    <button class="tb desel" data-act="deselect" aria-label="Deselect" title="Deselect" data-ico="deselect"></button>
   </div>
   <div class="tray" id="trayMove">
     <button class="tb" data-act="mvFlipH" aria-label="Flip horizontal" data-ico="flipH"></button>
@@ -234,6 +236,13 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
     <button class="tb" data-act="mvRot" aria-label="Turn 90 degrees" data-ico="rotate"></button>
     <button class="tb" data-act="mvReset" aria-label="Reset" data-ico="reset"></button>
     <button class="tb crit" data-act="mvBoth" id="bBoth" aria-pressed="false">Both layers</button>
+    <button class="tb desel" data-act="deselect" aria-label="Deselect" title="Deselect" data-ico="deselect"></button>
+  </div>
+  <div class="tray" id="traySel">
+    <button class="tb" data-act="selMode" data-m="rect" aria-label="Rectangle selection: drag a box" title="Rectangle" data-ico="selRect"></button>
+    <button class="tb" data-act="selMode" data-m="free" aria-label="Freehand selection: draw around an area" title="Freehand" data-ico="selFree"></button>
+    <button class="tb" data-act="undo" aria-label="Undo" data-ico="undo"></button><button class="tb" data-act="redo" aria-label="Redo" data-ico="redo"></button>
+    <button class="tb desel" data-act="deselect" aria-label="Deselect" title="Deselect" data-ico="deselect"></button>
   </div>
   <div class="tray" id="trayClip">
     <button class="tb" data-act="clipCopy" aria-label="Copy layer" data-ico="copy"></button>
@@ -341,7 +350,9 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
     <li><b>Draw a shape and keep holding</b>: it snaps to a clean line, arc, ellipse, triangle, rectangle or polygon. Keep holding and move to resize and turn it; touch a second finger to make it perfect.</li>
     <li><b>Touch and hold</b> the canvas to pick a colour. The ring shows the new colour on top and the current one below.</li>
     <li><b>Drag the colour button</b> onto the canvas to fill an area (ColorDrop).</li>
-    <li><b>Move</b> slides the drawing; its tray flips, turns and resets it.</li>
+    <li><b>Move</b> slides the drawing, or just the selection when there is one; its tray flips, turns and resets it.</li>
+    <li><b>Selection</b>: drag a box, or switch to freehand in its tray and draw around an area. Pencil, eraser and fill then only change what's inside. Tap the canvas once, or use the deselect button, to clear it.</li>
+    <li>Tap Move or Selection again to turn it off and go back to your pencil or eraser. Turning Selection off clears the selection.</li>
     <li><b>Furniture</b> is built from voxels. In the 3D object view the pencil adds a voxel on the face you touch, the eraser removes one and Move slides the whole piece; two fingers turn and zoom. Open Views and pick a side to paint it like a flat picture: each voxel face has 4×4 pixels. In the house only the painted pixels show.</li>
     <li>Habitlings have two layers per animation. The layer button switches them and play previews the animation.</li>
     <li>On a computer: Ctrl + scroll to zoom, scroll or Space + drag to pan, Alt + click to pick a colour, B pencil, E eraser, V move, 0 fit.</li>
@@ -398,6 +409,10 @@ const ICONS={
   back:'M15 18l-6-6 6-6',
   wrench:'M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9z',
   move:'M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20',
+  select:'M4 7V4h3M10 4h4M17 4h3v3M20 10v4M20 17v3h-3M14 20h-4M7 20H4v-3M4 14v-4',
+  selRect:'M4 6h16v12H4z',
+  selFree:'M7 17c-3-2-4-6-1-9s9-4 12-1 2 8-3 9c-2 .6-4 .4-5-.6M7 17l-2 4M7 17l3 2',
+  deselect:'M4 7V4h3M17 4h3v3M20 17v3h-3M7 20H4v-3M9 9l6 6M15 9l-6 6',
   pencil:'M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z',
   eraser:'M7 21l-4.3-4.3a1 1 0 0 1 0-1.4l10-10a1 1 0 0 1 1.4 0l5.6 5.6a1 1 0 0 1 0 1.4L12 21zM22 21H7M5 11l9 9',
   layers:'M12 2L2 7l10 5 10-5zM2 17l10 5 10-5M2 12l10 5 10-5',
@@ -1288,7 +1303,7 @@ function renderAddFurn(){
 /* ---------- editor ---------- */
 const ec=$('#ec');
 const ED={kind:'critter',fr:null,w:16,h:16,n:16,name:'',src:{kind:'new'},link:null,from:'settings',flat:false,st:1,an:0,f:0,tool:'pen',col:2,undo:[],redo:[],dirty:false,
-  zoom:8,panX:0,panY:0,pen:1,era:2,playing:false,clip:null,moveSnap:null,both:false,onion:true,allCols:false,ddStage:1};
+  zoom:8,panX:0,panY:0,pen:1,era:2,playing:false,clip:null,moveSnap:null,sel:null,float:null,selMode:'rect',lastDraw:'pen',both:false,onion:true,allCols:false,ddStage:1};
 const curI=()=>ED.kind==='critter'?FI(ED.st,ED.an,ED.f):0;
 const targets=()=>ED.kind==='critter'&&ED.both?[FI(ED.st,ED.an,0),FI(ED.st,ED.an,1)]:[curI()];
 document.querySelectorAll('[data-ico]').forEach(b=>b.innerHTML=svg(b.dataset.ico));
@@ -1297,7 +1312,7 @@ function edOpen(o){
   ED.kind=o.kind;ED.cat=okCat(o.cat);ED.fr=o.fr.map(u=>u.slice());ED.w=o.w||Math.round(Math.sqrt(o.fr[0].length));ED.h=o.h||ED.w;ED.n=ED.w;ED.name=o.name;ED.src=o.src||{kind:'new'};ED.link=o.link||null;ED.flat=!!o.flat;ED.from=o.from||ED.from;
   ED.undo=[];ED.redo=[];ED.dirty=false;ED.f=0;ED.playing=false;ED.moveSnap=null;if(o.st!=null)ED.st=o.st;if(ED.kind!=='critter'){ED.st=1;ED.an=0}if(ED.st===0)ED.an=0;
   ED.style=ED.link&&ED.link.style?ED.link.style:o.style||STYLE;
-  if(ED.tool==='move')ED.tool='pen';
+  if(ED.tool==='move'||ED.tool==='select')ED.tool=ED.lastDraw||'pen';ED.sel=ED.float=null;
   ED.view=ED.kind==='item'?'vox':null;ED.side=null;ED.mask=null;voxV++;
   $('#vEditor').dataset.kind=ED.kind;ED.needFit=true;closeDrops();
   renderEd();requestAnimationFrame(()=>{sizeEc();if(ED.kind==='item')initEV().then(()=>{sizeEV();drawEV()})})}
@@ -1319,7 +1334,8 @@ function renderEd(){
   const vx=isVox();$('#vEditor').dataset.view=vx?'vox':'flat';$('#bCol').hidden=vx;$('#penSize').hidden=$('#penVal').hidden=vx;
   $('#eInfo').textContent=infoText();
   const pen=ED.tool==='pen'||ED.tool==='erase';
-  $('#trayPen').classList.toggle('on',(pen||vx)&&!clipOn);$('#trayMove').classList.toggle('on',ED.tool==='move'&&!vx&&!clipOn);$('#trayClip').classList.toggle('on',clipOn);
+  $('#trayPen').classList.toggle('on',(pen||vx)&&!clipOn);$('#trayMove').classList.toggle('on',ED.tool==='move'&&!vx&&!clipOn);$('#traySel').classList.toggle('on',ED.tool==='select'&&!vx&&!clipOn);$('#bSel').hidden=vx;
+  document.querySelectorAll('#vEditor .tb.desel').forEach(b=>b.hidden=!curSel());document.querySelectorAll('#traySel [data-act=selMode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===ED.selMode));$('#trayClip').classList.toggle('on',clipOn);
   const sz=ED.tool==='erase'?ED.era:ED.pen;$('#penSize').value=sz;$('#penVal').textContent=sz+'px';
   $('#bFrame').textContent=String(ED.f+1);$('#bFrame').setAttribute('aria-label',`Layer ${ED.f+1}. Tap to switch`);
   $('#bPlay').innerHTML=svg(ED.playing?'pause':'play');$('#bPlay').setAttribute('aria-label',ED.playing?'Pause':'Play animation');
@@ -1344,13 +1360,50 @@ function drawEd(){
   if(ED.side)x.drawImage(maskCv(),px,py,W,H);
   if(z>=8){x.lineWidth=1;x.strokeStyle='rgba(207,233,207,.12)';x.beginPath();for(let i=1;i<w;i++){const p=Math.round(px+i*z)+.5;x.moveTo(p,py);x.lineTo(p,py+H)}for(let j=1;j<h;j++){const p=Math.round(py+j*z)+.5;x.moveTo(px,p);x.lineTo(px+W,p)}x.stroke()}
   const gs=ED.side?VP:8;x.strokeStyle='rgba(207,233,207,.35)';x.lineWidth=1;x.beginPath();for(let i=gs;i<w;i+=gs){const p=Math.round(px+i*z)+.5;x.moveTo(p,py);x.lineTo(p,py+H)}for(let j=gs;j<h;j+=gs){const p=Math.round(py+j*z)+.5;x.moveTo(px,p);x.lineTo(px+W,p)}x.stroke();
-  x.strokeStyle='#cfe9cf';x.lineWidth=2;x.strokeRect(px-1,py-1,W+2,H+2)}
+  x.strokeStyle='#cfe9cf';x.lineWidth=2;x.strokeRect(px-1,py-1,W+2,H+2);
+  drawSel(x,px,py,z)}
 /* pixel ops */
 function shift(s,dx,dy){const w=ED.w,h=ED.h,o=new Uint8Array(w*h),wrap=ED.kind==='tile';for(let y=0;y<h;y++)for(let i=0;i<w;i++){let a=i-dx,b=y-dy;if(wrap){a=(a%w+w)%w;b=(b%h+h)%h}if(a>=0&&a<w&&b>=0&&b<h)o[y*w+i]=s[b*w+a]}return o}
 function flipH(s){const w=ED.w,h=ED.h,o=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let i=0;i<w;i++)o[y*w+i]=s[y*w+w-1-i];return o}
 function flipV(s){const w=ED.w,h=ED.h,o=new Uint8Array(w*h);for(let y=0;y<h;y++)for(let i=0;i<w;i++)o[y*w+i]=s[(h-1-y)*w+i];return o}
 function rot90(s){const w=ED.w,h=ED.h,o=new Uint8Array(w*h),cx=(w-1)/2,cy=(h-1)/2;for(let y=0;y<h;y++)for(let i=0;i<w;i++){const sx=Math.round(cx+(y-cy)),sy=Math.round(cy-(i-cx));if(sx>=0&&sx<w&&sy>=0&&sy<h)o[y*w+i]=s[sy*w+sx]}return o}
-function flood(u,x,y,c){const w=ED.w,h=ED.h,t=u[y*w+x];if(t===c)return;const st=[[x,y]];while(st.length){const[a,b]=st.pop();if(a<0||a>=w||b<0||b>=h||u[b*w+a]!==t||(ED.mask&&ED.mask[b*w+a]<0))continue;u[b*w+a]=c;st.push([a+1,b],[a-1,b],[a,b+1],[a,b-1])}}
+function flood(u,x,y,c){const w=ED.w,h=ED.h,t=u[y*w+x],SL=curSel();if(t===c)return;const st=[[x,y]];while(st.length){const[a,b]=st.pop();if(a<0||a>=w||b<0||b>=h||u[b*w+a]!==t||(ED.mask&&ED.mask[b*w+a]<0)||(SL&&!SL[b*w+a]))continue;u[b*w+a]=c;st.push([a+1,b],[a-1,b],[a,b+1],[a,b-1])}}
+/* ---------- selection: a mask over the canvas (1 = selected), shared by every layer.
+   While it is set, drawing and filling only change selected pixels. The Move tool lifts the selected pixels and carries them,
+   keeping what was underneath intact until something else changes the drawing. ---------- */
+const curSel=()=>{const S=ED.sel;if(S&&S.length!==ED.w*ED.h){ED.sel=ED.float=null;return null}return S};
+const eqU=(a,b)=>a.length===b.length&&a.every((v,k)=>v===b[k]);
+/* the lifted pixels: reused while nothing else has changed the layers or the selection since the last move */
+function selFloat(){const idx=targets(),S=curSel();let f=ED.float;
+  if(f&&f.sel===S&&f.idx.join()===idx.join()&&f.idx.every((k,n)=>eqU(ED.fr[k],f.out[n])))return f;
+  f={idx,sel:S,base:idx.map(k=>ED.fr[k].map((v,p)=>S[p]?0:v)),lift:idx.map(k=>ED.fr[k].map((v,p)=>S[p]?v:0)),out:idx.map(k=>ED.fr[k].slice())};return ED.float=f}
+function floatApply(f){f.out=f.idx.map((k,n)=>{const o=f.base[n].slice(),L=f.lift[n];for(let p=0;p<o.length;p++)if(L[p])o[p]=L[p];ED.fr[k]=o;return o.slice()});ED.sel=f.sel}
+function selCentre(S){let x0=1e9,y0=1e9,x1=-1,y1=-1;for(let p=0;p<S.length;p++)if(S[p]){const x=p%ED.w,y=(p/ED.w)|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}return[(x0+x1)/2,(y0+y1)/2]}
+/* flip or turn: just the selection, around its own centre, when there is one; otherwise the whole layer */
+function xform(fn){if(!curSel()){op(fn);return}const f=selFloat(),b=f.idx.map(k=>ED.fr[k].slice()),selB=ED.sel,c0=selCentre(f.sel),ns=fn(f.sel),c1=selCentre(ns),dx=Math.round(c0[0]-c1[0]),dy=Math.round(c0[1]-c1[1]);
+  f.sel=shift(ns,dx,dy);f.lift=f.lift.map(u=>shift(fn(u),dx,dy));floatApply(f);pushUndo(f.idx.map((k,n)=>({i:k,b:b[n],a:ED.fr[k].slice()})),selB,ED.sel);renderEd();drawEd()}
+function pointIn(P,x,y){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>y)!==(b[1]>y)&&x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0])c=!c}return c}
+/* a tap without dragging clears the selection */
+function finishSel(){const g=GS,w=ED.w,h=ED.h;let S=null;
+  if(g.moved){S=new Uint8Array(w*h);
+    if(ED.selMode==='rect'){const a=Math.min(g.i0,g.li),b=Math.max(g.i0,g.li),c=Math.min(g.j0,g.lj),d=Math.max(g.j0,g.lj);
+      for(let y=Math.max(0,c);y<=Math.min(h-1,d);y++)for(let x=Math.max(0,a);x<=Math.min(w-1,b);x++)S[y*w+x]=1}
+    else{const k=Math.max(1,Math.floor(g.path.length/400)),P=g.path.filter((p,n)=>n%k===0);if(P.length>2)for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(pointIn(P,x+.5,y+.5))S[y*w+x]=1}
+    if(ED.mask)for(let p=0;p<S.length;p++)if(ED.mask[p]<0)S[p]=0;
+    if(!S.some(v=>v))S=null}
+  const had=!!ED.sel;ED.sel=S;ED.float=null;if(S)sfx('snap');else if(had){flash('Deselected');sfx('unpop')}renderEd()}
+/* marching-ants outline of the selection, and the box or lasso while you draw it */
+function drawSel(x,px,py,z){const S=curSel(),w=ED.w,h=ED.h;
+  if(S){x.fillStyle='rgba(207,233,207,.12)';for(let p=0;p<S.length;p++)if(S[p])x.fillRect(px+(p%w)*z,py+((p/w)|0)*z,z,z);
+    x.beginPath();for(let p=0;p<S.length;p++){if(!S[p])continue;const i=p%w,j=(p/w)|0,X=px+i*z,Y=py+j*z;
+      if(j===0||!S[p-w]){x.moveTo(X,Y);x.lineTo(X+z,Y)}if(j===h-1||!S[p+w]){x.moveTo(X,Y+z);x.lineTo(X+z,Y+z)}
+      if(i===0||!S[p-1]){x.moveTo(X,Y);x.lineTo(X,Y+z)}if(i===w-1||!S[p+1]){x.moveTo(X+z,Y);x.lineTo(X+z,Y+z)}}
+    antStroke(x)}
+  if(GS&&GS.mode==='sel'&&GS.moved){x.beginPath();
+    if(ED.selMode==='rect'){const a=Math.min(GS.i0,GS.li),b=Math.min(GS.j0,GS.lj);x.rect(px+a*z,py+b*z,(Math.abs(GS.li-GS.i0)+1)*z,(Math.abs(GS.lj-GS.j0)+1)*z)}
+    else{GS.path.forEach((q,k)=>{const X=px+q[0]*z,Y=py+q[1]*z;k?x.lineTo(X,Y):x.moveTo(X,Y)});x.closePath()}
+    antStroke(x)}}
+function antStroke(x){x.lineWidth=2;x.setLineDash([]);x.strokeStyle='#0b1524';x.stroke();x.lineWidth=1.5;x.setLineDash([4,4]);x.strokeStyle='#cfe9cf';x.stroke();x.setLineDash([])}
 function applyLink(){
   const L=ED.link;if(!L)return;
   if(L.type==='hab'){const h=S.habs.find(x=>x.id===L.id);if(!h)return;h.sprite=encSet(ED.fr);h.sw=ED.w;h.sh=ED.h;h.sv++;persist('hab',h);return}
@@ -1359,32 +1412,35 @@ function applyLink(){
   else d[L.type]={w:ED.w,h:ED.h,px:encF(ED.fr[0])};
   decorV++;persist('decor',d)}
 let linkT=null;const queueLink=()=>{clearTimeout(linkT);linkT=setTimeout(applyLink,250)};
-function pushUndo(list){const e=list.filter(o=>o.b.length!==o.a.length||o.b.some((v,k)=>v!==o.a[k]));if(!e.length)return;ED.undo.push(e);if(ED.undo.length>100)ED.undo.shift();ED.redo=[];markDirty()}
+function pushUndo(list,selB,selA){const e=list.filter(o=>o.b.length!==o.a.length||o.b.some((v,k)=>v!==o.a[k]));if(!e.length)return;if(selB!==undefined){e.selB=selB;e.selA=selA}ED.undo.push(e);if(ED.undo.length>100)ED.undo.shift();ED.redo=[];markDirty()}
 const markDirty=()=>{ED.dirty=true;if(ED.kind==='item'){if(ED.side)writeSide(ED.vox,ED.side,ED.fr[0]);voxV++}if(ED.link)queueLink();$('#eInfo').textContent=infoText()};
 function op(fn){pushUndo(targets().map(i=>{const b=ED.fr[i].slice();ED.fr[i]=fn(ED.fr[i]);return{i,b,a:ED.fr[i].slice()}}));drawEd()}
 function goTo(i){if(ED.kind!=='critter')return;ED.st=Math.floor(i/12);ED.an=Math.floor(i/2)%6;ED.f=i%2}
 let flashT=null;function flash(m){const f=$('#eFlash');f.textContent=m;f.classList.add('on');clearTimeout(flashT);flashT=setTimeout(()=>f.classList.remove('on'),900)}
 function voxApply(x){if(x instanceof Uint8Array)ED.vox.occ=x.slice();else ED.vox=cloneVox(x);voxV++}
-function undo(){const e=ED.undo.pop();if(!e){flash('Nothing to undo');return}if(e[0].vox)voxApply(e[0].b);else{e.forEach(o=>ED.fr[o.i]=o.b.slice());if(!e.some(o=>o.i===curI()))goTo(e[0].i)}ED.redo.push(e);markDirty();if(CT.t==='hue'){hueStart();CT.hue=0}renderEd();drawEd();sfx('undo');flash('Undo')}
-function redo(){const e=ED.redo.pop();if(!e){flash('Nothing to redo');return}if(e[0].vox)voxApply(e[0].a);else{e.forEach(o=>ED.fr[o.i]=o.a.slice());if(!e.some(o=>o.i===curI()))goTo(e[0].i)}ED.undo.push(e);markDirty();if(CT.t==='hue'){hueStart();CT.hue=0}renderEd();drawEd();sfx('redo');flash('Redo')}
+function undo(){const e=ED.undo.pop();if(!e){flash('Nothing to undo');return}if(e[0].vox)voxApply(e[0].b);else{e.forEach(o=>ED.fr[o.i]=o.b.slice());if(!e.some(o=>o.i===curI()))goTo(e[0].i);if('selB'in e)ED.sel=e.selB}ED.redo.push(e);markDirty();if(CT.t==='hue'){hueStart();CT.hue=0}renderEd();drawEd();sfx('undo');flash('Undo')}
+function redo(){const e=ED.redo.pop();if(!e){flash('Nothing to redo');return}if(e[0].vox)voxApply(e[0].a);else{e.forEach(o=>ED.fr[o.i]=o.a.slice());if(!e.some(o=>o.i===curI()))goTo(e[0].i);if('selA'in e)ED.sel=e.selA}ED.undo.push(e);markDirty();if(CT.t==='hue'){hueStart();CT.hue=0}renderEd();drawEd();sfx('redo');flash('Redo')}
 /* gestures */
 const PTS=new Map();let GS=null,spaceDown=false;
 const cellOf=(cx,cy)=>{const r=ec.getBoundingClientRect();return[Math.floor((cx-r.left-ED.panX)/ED.zoom),Math.floor((cy-r.top-ED.panY)/ED.zoom)]};
 const inArt=(i,j)=>i>=0&&j>=0&&i<ED.w&&j<ED.h;
-function paint(u,i,j,c,s){const o=Math.floor((s-1)/2),M=ED.mask;for(let y=j-o;y<j-o+s;y++)for(let x=i-o;x<i-o+s;x++)if(inArt(x,y)&&(!M||M[y*ED.w+x]>=0))u[y*ED.w+x]=c}
+function paint(u,i,j,c,s){const o=Math.floor((s-1)/2),M=ED.mask,SL=curSel();for(let y=j-o;y<j-o+s;y++)for(let x=i-o;x<i-o+s;x++)if(inArt(x,y)&&(!M||M[y*ED.w+x]>=0)&&(!SL||SL[y*ED.w+x]))u[y*ED.w+x]=c}
 function line(u,x0,y0,x1,y1,c,s){const dx=Math.abs(x1-x0),dy=-Math.abs(y1-y0),s1=x0<x1?1:-1,s2=y0<y1?1:-1;let er=dx+dy,n=0;for(;n<4000;n++){paint(u,x0,y0,c,s);if(x0===x1&&y0===y1)break;const e2=2*er;if(e2>=dy){er+=dy;x0+=s1}if(e2<=dx){er+=dx;y0+=s2}}}
 function centroid(){let x=0,y=0;for(const p of PTS.values()){x+=p.x;y+=p.y}return[x/PTS.size,y/PTS.size]}
 function spread(){const a=[...PTS.values()];if(a.length<2)return 1;return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1}
 function startMulti(){const[cx,cy]=centroid();GS={mode:'multi',n:Math.max(GS&&GS.n||0,PTS.size),t0:GS&&GS.mode==='multi'?GS.t0:performance.now(),c0:[cx,cy],d0:spread(),z0:ED.zoom,p0:[ED.panX,ED.panY],maxMove:GS&&GS.mode==='multi'?GS.maxMove:0,minRatio:GS&&GS.mode==='multi'?GS.minRatio:1,d00:GS&&GS.mode==='multi'?GS.d00:spread(),vy:0,clip:GS&&GS.clip}}
 function beginStroke(e){
   if(ED.playing){ED.playing=false;renderEd()}
-  const[i,j]=cellOf(e.clientX,e.clientY),idx=ED.tool==='move'?targets():[curI()];
+  const[i,j]=cellOf(e.clientX,e.clientY);
+  if(ED.tool==='select'){GS={mode:'sel',pid:e.pointerId,x0:e.clientX,y0:e.clientY,i0:i,j0:j,li:i,lj:j,moved:false,path:[cellF(e.clientX,e.clientY)]};return}
+  const idx=ED.tool==='move'?targets():[curI()];
   GS={mode:ED.tool==='move'?'move':'stroke',pid:e.pointerId,t0:performance.now(),x0:e.clientX,y0:e.clientY,i0:i,j0:j,li:i,lj:j,idx,snap:idx.map(k=>ED.fr[k].slice()),moved:false,path:[cellF(e.clientX,e.clientY)],hx:e.clientX,hy:e.clientY};
   if(GS.mode==='stroke'){paint(ED.fr[curI()],i,j,strokeCol(),strokeSize());drawEd()}
+  if(GS.mode==='move'&&curSel()){const f=selFloat();GS.f=f;GS.l0=f.lift;GS.s0=f.sel;GS.selB=ED.sel}
   GS.hold=setTimeout(()=>{if(GS&&!GS.moved&&(GS.mode==='stroke'||GS.mode==='move'))enterPick(e.clientX,e.clientY)},450)}
 const strokeCol=()=>ED.tool==='erase'?0:ED.col,strokeSize=()=>ED.tool==='erase'?ED.era:ED.pen;
 const cellF=(cx,cy)=>{const r=ec.getBoundingClientRect();return[(cx-r.left-ED.panX)/ED.zoom,(cy-r.top-ED.panY)/ED.zoom]};
-function cancelStroke(){if(GS&&GS.snap)GS.idx.forEach((k,n)=>ED.fr[k]=GS.snap[n]);clearTimeout(GS&&GS.hold);clearTimeout(GS&&GS.qt);drawEd()}
+function cancelStroke(){if(GS&&GS.snap)GS.idx.forEach((k,n)=>ED.fr[k]=GS.snap[n]);if(GS&&GS.f){GS.f.lift=GS.l0;GS.f.sel=GS.s0;ED.sel=GS.s0;GS.f.out=GS.snap.map(u=>u.slice())}clearTimeout(GS&&GS.hold);clearTimeout(GS&&GS.qt);drawEd()}
 function enterPick(x,y){cancelStroke();GS={mode:'pick',old:ED.col,val:null};$('#loupe').style.display='block';updPick(x,y)}
 function updPick(x,y){const[i,j]=cellOf(x,y),v=inArt(i,j)?ED.fr[shownIndex()][j*ED.w+i]:0;GS.val=v;const L=$('#loupe');L.style.left=x+'px';L.style.top=y+'px';L.firstElementChild.style.background=v?PAL[v]:'repeating-conic-gradient(#33465a 0 25%,#3d5165 0 50%) 0 0/12px 12px';L.lastElementChild.style.background=PAL[GS.old]}
 
@@ -1478,12 +1534,13 @@ ec.addEventListener('pointermove',e=>{
     if(GS.n>=3){if(!GS.clip&&Math.abs(cy-GS.c0[1])>45){GS.clip=true;clipOn=true;renderEd()}return}
     GS.minRatio=Math.min(GS.minRatio,spread()/GS.d00);const r=ec.getBoundingClientRect(),z=clamp(GS.z0*spread()/GS.d0,.5,64),ax=(GS.c0[0]-r.left-GS.p0[0])/GS.z0,ay=(GS.c0[1]-r.top-GS.p0[1])/GS.z0;
     ED.zoom=z;ED.panX=cx-r.left-ax*z;ED.panY=cy-r.top-ay*z;if(Math.abs(z-GS.z0)>.05)GS.maxMove=Math.max(GS.maxMove,20);drawEd();return}
+  if(GS.mode==='sel'){if(!GS.moved&&Math.hypot(e.clientX-GS.x0,e.clientY-GS.y0)>6)GS.moved=true;GS.path.push(cellF(e.clientX,e.clientY));const[i,j]=cellOf(e.clientX,e.clientY);GS.li=i;GS.lj=j;drawEd();return}
   if(GS.mode==='stroke'||GS.mode==='move'){
     if(!GS.moved&&Math.hypot(e.clientX-GS.x0,e.clientY-GS.y0)>6){GS.moved=true;clearTimeout(GS.hold)}
     if(GS.mode==='stroke'){GS.path.push(cellF(e.clientX,e.clientY));
       if(GS.moved&&Math.hypot(e.clientX-GS.hx,e.clientY-GS.hy)>4){GS.hx=e.clientX;GS.hy=e.clientY;clearTimeout(GS.qt);GS.qt=setTimeout(trySnap,QS_HOLD)}}
     const[i,j]=cellOf(e.clientX,e.clientY);if(i===GS.li&&j===GS.lj)return;
-    if(GS.mode==='move')GS.idx.forEach((k,n)=>ED.fr[k]=shift(GS.snap[n],i-GS.i0,j-GS.j0));
+    if(GS.mode==='move'){if(GS.f){const f=GS.f;f.lift=GS.l0.map(u=>shift(u,i-GS.i0,j-GS.j0));f.sel=shift(GS.s0,i-GS.i0,j-GS.j0);floatApply(f)}else GS.idx.forEach((k,n)=>ED.fr[k]=shift(GS.snap[n],i-GS.i0,j-GS.j0))}
     else line(ED.fr[curI()],GS.li,GS.lj,i,j,strokeCol(),strokeSize());
     GS.li=i;GS.lj=j;drawEd()}});
 function endPointer(e){
@@ -1492,7 +1549,8 @@ function endPointer(e){
   if(GS.mode==='multi'){if(PTS.size>0){startMulti();return}
     const dt=performance.now()-GS.t0;if(!GS.clip&&GS.n===2&&dt<450&&GS.minRatio<.72){fitView();drawEd();flash('Fit to screen')}else if(!GS.clip&&dt<350&&GS.maxMove<14){if(GS.n===2)undo();else if(GS.n>=3)redo()}GS=null;return}
   if(GS.mode==='pick'){$('#loupe').style.display='none';if(GS.val){ED.col=GS.val;if(ED.tool==='erase')ED.tool='pen'}GS=null;renderEd();return}
-  if(GS.mode==='stroke'||GS.mode==='move'||GS.mode==='shape'){clearTimeout(GS.hold);clearTimeout(GS.qt);pushUndo(GS.idx.map((k,n)=>({i:k,b:GS.snap[n],a:ED.fr[k].slice()})));GS=null;if($('#ddCol').classList.contains('on'))renderSwatches();return}
+  if(GS.mode==='sel'){finishSel();GS=null;drawEd();return}
+  if(GS.mode==='stroke'||GS.mode==='move'||GS.mode==='shape'){clearTimeout(GS.hold);clearTimeout(GS.qt);pushUndo(GS.idx.map((k,n)=>({i:k,b:GS.snap[n],a:ED.fr[k].slice()})),GS.f?GS.selB:undefined,GS.f?ED.sel:undefined);GS=null;renderEd();if($('#ddCol').classList.contains('on'))renderSwatches();return}
   GS=null}
 ec.addEventListener('pointerup',endPointer);
 ec.addEventListener('contextmenu',e=>e.preventDefault());
@@ -1593,11 +1651,14 @@ ev.addEventListener('wheel',e=>{e.preventDefault();EVC.zoom=clamp(EVC.zoom*Math.
 function setView(v){if(ED.kind!=='item')return;
   if(v!=='vox'){const P=projSide(ED.vox,v);if(!P){flash('Add a voxel first');return}ED.view=v;ED.side=P;ED.fr=[P.u];ED.w=P.w;ED.h=P.h;ED.mask=P.map;ED.needFit=true;if(ED.tool==='move')ED.moveSnap={idx:[0],snap:[P.u.slice()]}}
   else{ED.view='vox';ED.side=null;ED.mask=null;ED.fr=[new Uint8Array(4)];ED.w=ED.h=2;voxV++}
-  ED.undo=[];ED.redo=[];closeDrops();renderEd();requestAnimationFrame(()=>{sizeEc();initEV().then(()=>{sizeEV();drawEV()})})}
+  ED.sel=ED.float=null;if(v==='vox'&&ED.tool==='select')ED.tool=ED.lastDraw||'pen';ED.undo=[];ED.redo=[];closeDrops();renderEd();requestAnimationFrame(()=>{sizeEc();initEV().then(()=>{sizeEV();drawEV()})})}
 const MKC=new WeakMap();function maskCv(){const P=ED.side;let c=MKC.get(P);if(c)return c;c=document.createElement('canvas');c.width=P.w;c.height=P.h;const x=c.getContext('2d');x.fillStyle='#0b1524';for(let i=0;i<P.map.length;i++)if(P.map[i]<0)x.fillRect(i%P.w,(i/P.w)|0,1,1);MKC.set(P,c);return c}
 
 /* tools, drop-downs */
-function setTool(t){if(t==='move'&&ED.tool!=='move')ED.moveSnap={idx:targets(),snap:targets().map(k=>ED.fr[k].slice())};ED.tool=t;clipOn=false;renderEd()}
+/* Move and Selection turn off when tapped again, going back to the pencil or eraser you used last. Turning Selection off also clears the selection. */
+function setTool(t){if(t===ED.tool&&(t==='move'||t==='select')){if(t==='select'&&ED.sel){ED.sel=ED.float=null;flash('Deselected')}t=ED.lastDraw||'pen'}
+  if(t==='pen'||t==='erase')ED.lastDraw=t;
+  if(t==='move'&&ED.tool!=='move')ED.moveSnap={idx:targets(),snap:targets().map(k=>ED.fr[k].slice()),sel:curSel()};ED.tool=t;clipOn=false;renderEd();drawEd()}
 function closeDrops(){CT.base=null;CT.t=null;document.querySelectorAll('#vEditor .dd.on').forEach(d=>d.classList.remove('on'));['bAct','bLayer','bCol'].forEach(id=>$('#'+id).setAttribute('aria-expanded','false'))}
 function toggleDrop(id){const d=$('#'+id),on=!d.classList.contains('on');closeDrops();if(!on)return;
   if(id==='ddAct')renderActions();else if(id==='ddLayer'){ED.ddStage=ED.st;renderLayers()}else renderColors();
@@ -1852,9 +1913,11 @@ const ACT={
   pickState:b=>{ED.st=ED.ddStage;ED.an=ED.st===0?0:+b.dataset.i;ED.f=0;if(ED.tool==='move')ED.moveSnap={idx:targets(),snap:targets().map(k=>ED.fr[k].slice())};closeDrops();renderEd();drawEd()},
   layerFlip:()=>{ED.f=1-ED.f;if(ED.tool==='move')ED.moveSnap={idx:targets(),snap:targets().map(k=>ED.fr[k].slice())};renderEd();drawEd()},
   play:()=>{ED.playing=!ED.playing;renderEd();drawEd()},
-  mvFlipH:()=>op(flipH),mvFlipV:()=>op(flipV),mvRot:()=>op(rot90),
-  mvReset:()=>{const m=ED.moveSnap;if(!m)return;pushUndo(m.idx.map((k,n)=>{const b=ED.fr[k].slice();ED.fr[k]=m.snap[n].slice();return{i:k,b,a:ED.fr[k].slice()}}));drawEd()},
-  mvBoth:()=>{ED.both=!ED.both;ED.moveSnap={idx:targets(),snap:targets().map(k=>ED.fr[k].slice())};renderEd()},
+  mvFlipH:()=>xform(flipH),mvFlipV:()=>xform(flipV),mvRot:()=>xform(rot90),
+  mvReset:()=>{const m=ED.moveSnap;if(!m)return;const selB=ED.sel;pushUndo(m.idx.map((k,n)=>{const b=ED.fr[k].slice();ED.fr[k]=m.snap[n].slice();return{i:k,b,a:ED.fr[k].slice()}}),selB,m.sel||null);ED.sel=m.sel||null;ED.float=null;renderEd();drawEd()},
+  selMode:b=>{ED.selMode=b.dataset.m;renderEd()},
+  deselect:()=>{if(!ED.sel)return;ED.sel=ED.float=null;flash('Deselected');renderEd();drawEd()},
+  mvBoth:()=>{ED.both=!ED.both;ED.moveSnap={idx:targets(),snap:targets().map(k=>ED.fr[k].slice()),sel:curSel()};renderEd()},
   clipCopy:()=>{ED.clip={w:ED.w,h:ED.h,u:ED.fr[curI()].slice()};flash('Layer copied')},
   clipPaste:()=>{const c=ED.clip;if(!c){flash('Nothing copied yet');return}const k=curI(),b=ED.fr[k].slice();let n;if(c.w===ED.w&&c.h===ED.h)n=c.u.slice();else{n=new Uint8Array(ED.w*ED.h);for(let y=0;y<Math.min(c.h,ED.h);y++)for(let x=0;x<Math.min(c.w,ED.w);x++)n[y*ED.w+x]=c.u[y*c.w+x]}ED.fr[k]=n;pushUndo([{i:k,b,a:n.slice()}]);drawEd();flash('Pasted')},
   clipClose:()=>{clipOn=false;renderEd()},
