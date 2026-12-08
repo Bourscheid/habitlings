@@ -1849,7 +1849,7 @@ function drawWheel(){const c=$('#cWheel');if(!c)return;const d=devicePixelRatio|
   const ring=(px,py,fill)=>{x.beginPath();x.arc(px,py,8,0,7);x.fillStyle=fill;x.fill();x.lineWidth=3;x.strokeStyle='#fff';x.stroke();x.lineWidth=1;x.strokeStyle='rgba(0,0,0,.5)';x.stroke()};
   const ang=(hu-90)*Math.PI/180;ring(C+Math.cos(ang)*(WR+WI)/2,C+Math.sin(ang)*(WR+WI)/2,hsvHex(hu,1,1));
   ring(q0+sa*WQ,q0+(1-va)*WQ,hsvHex(hu,sa,va))}
-function wheelAt(e,start){const r=e.currentTarget.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*WS,py=(e.clientY-r.top)/r.height*WS,C=WS/2,dx=px-C,dy=py-C,dist=Math.hypot(dx,dy),q0=C-WQ/2;
+function wheelAt(e,start){const r=$('#cWheel').getBoundingClientRect(),px=(e.clientX-r.left)/r.width*WS,py=(e.clientY-r.top)/r.height*WS,C=WS/2,dx=px-C,dy=py-C,dist=Math.hypot(dx,dy),q0=C-WQ/2;
   if(start)WH.drag=dist>WI-4?'ring':(px>=q0-8&&px<=q0+WQ+8&&py>=q0-8&&py<=q0+WQ+8)?'sq':null;
   if(WH.drag==='ring'){WH.hsv[0]=(Math.atan2(dy,dx)*180/Math.PI+90+360)%360}
   else if(WH.drag==='sq'){WH.hsv[1]=clamp((px-q0)/WQ,0,1);WH.hsv[2]=clamp(1-(py-q0)/WQ,0,1)}
