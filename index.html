@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>Habitlings</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#0b1524">
@@ -90,9 +90,9 @@ body[data-view=editor] #vHouse,body:not([data-view=editor]) #vEditor{display:non
 .ck{display:flex;gap:10px;align-items:center;min-height:36px;font-size:15px}.ck input{width:20px;height:20px;accent-color:var(--m)}
 select,textarea,input[type=number],input[type=text],.f input{border:1px solid var(--line);background:var(--n2);padding:8px 12px;min-height:44px;font-size:16px;max-width:100%;border-radius:12px;color:var(--m)}
 /* sheets */
-.ov{position:fixed;inset:0;background:rgba(6,12,20,.6);display:none;align-items:flex-end;justify-content:center;z-index:20;padding:0}
+.ov{position:fixed;left:0;right:0;top:var(--vvt,0px);height:var(--vvh,100%);background:rgba(6,12,20,.6);display:none;align-items:flex-end;justify-content:center;z-index:20;padding:0}
 .ov.on{display:flex}
-.sh{background:var(--n);border-radius:22px 22px 0 0;width:100%;max-height:88vh;overflow:auto;padding:20px;display:grid;gap:14px;box-shadow:0 -12px 50px rgba(0,0,0,.45);border:0;border-top:1px solid var(--line);animation:drawerUp .22s ease-out}
+.sh{background:var(--n);border-radius:22px 22px 0 0;width:100%;max-height:min(88vh,calc(var(--vvh,100vh) - 8px));overflow:auto;padding:20px;display:grid;gap:14px;box-shadow:0 -12px 50px rgba(0,0,0,.45);border:0;border-top:1px solid var(--line);animation:drawerUp .22s ease-out}
 .shh{display:flex;justify-content:space-between;align-items:center;gap:10px}.shh h2{font-size:22px;overflow-wrap:anywhere}
 .x{width:40px;height:40px;border:0;border-radius:50%;background:var(--n2);cursor:pointer;flex:none;color:var(--m);font-size:16px}
 .f{display:grid;gap:6px;font-weight:600;font-size:14px}.f input{width:100%;font-weight:400}
@@ -1138,7 +1138,7 @@ function renderBlock(){const l=blk;if(!l)return;const pats=blockPats();
   <span>Depth</span><div class="row"><button class="tb" data-act="blk" data-k="sd" data-d="-1" aria-label="Shallower">−</button><b class="scrub" data-k="sd" title="Slide to change">${l.sd}</b><button class="tb" data-act="blk" data-k="sd" data-d="1" aria-label="Deeper">+</button><button class="tb" data-act="blkFill" data-k="sd" aria-label="Fill the room’s depth">Fill</button></div>
   <span>Height</span><div class="row"><button class="tb" data-act="blk" data-k="y" data-d="-1" aria-label="Lower">−</button><b class="scrub" data-k="y" title="Slide to change">${l.y}</b><button class="tb" data-act="blk" data-k="y" data-d="1" aria-label="Higher">+</button></div></div>
   <h3>Pattern</h3><div class="sps">${pats.map(p=>`<button class="sp" data-act="blkPat" data-id="${esc(p.id)}" aria-pressed="${p.t.px===l.pat.px}"><canvas></canvas>${esc(p.name)}</button>`).join('')}</div>
-  <p class="meta">Sizes from 1 voxel up to the whole floor (${ROOM.W}×${ROOM.D}). Slide a finger left or right on a number to change it quickly; Fill stretches the block across the room that way, for a mezzanine. Drag a block onto another to stack it, onto a block’s side to join it at the same height, or against a wall to make a mezzanine. Add stairs so habitlings can climb up; drag stairs onto a wall to hang them at that height.</p>`;
+`;
   $('#bBody').querySelectorAll('.sp canvas').forEach((c,i)=>{const t=pats[i].t;putPx(c,decF(t.px,t.w*t.h),t.w,t.h)})}
 function addLevel(pat){const l={id:uid(),x:ROOM.W/2,z:ROOM.D/2,y:0,sw:4,sd:4,pat:{...pat}};settleLv(l);(DEC().levels=DEC().levels||[]).push(l);sel={lv:l};decorChanged();renderBar();return l}
 
@@ -1295,7 +1295,7 @@ function renderAddFurn(){
   const ts=S.sets.filter(t=>t.kind==='tile'&&t.style===STYLE);
   {
     if(fCat==='floor'){const pats=blockPats();
-      h+=`<h3>Floor blocks</h3><div class="sps">${pats.map(p=>cell(decF(p.t.px,p.t.w*p.t.h),p.t.w,p.t.h,p.name,`data-act="addLv" data-id="${esc(p.id)}"`)).join('')}</div><p class="meta">Pick a pattern for a new block. It appears in the middle of the room: drag it onto the floor, onto or beside another block, or against a wall. Tap it to change its size.</p>`}
+      h+=`<h3>Floor blocks</h3><div class="sps">${pats.map(p=>cell(decF(p.t.px,p.t.w*p.t.h),p.t.w,p.t.h,p.name,`data-act="addLv" data-id="${esc(p.id)}"`)).join('')}</div>`}
     if(fCat==='floor'||fCat==='walls'){const w=fCat==='floor'?'floor':'wall';h+=`<h3>${w==='wall'?'Wall texture':'Floor texture'}</h3>`+(ts.length?`<div class="sps">${ts.map(t=>cell(decF(t.sprite[0],t.w*t.h),t.w,t.h,t.name,`data-act="useTileSet" data-w="${w}" data-id="${esc(t.id)}"`)).join('')}</div>`:'<p class="meta">No textures in your collection yet.</p>')+'<h3>Pieces</h3>'}
     const mine=S.sets.filter(t=>t.kind==='item'&&t.style===STYLE&&okCat(t.cat)===fCat);
     h+=mine.length?`<div class="sps">${mine.map(t=>cell(t.vox,0,0,t.name,`data-act="addSet" data-id="${esc(t.id)}"`)).join('')}</div><p class="meta">${WALLCAT(fCat)?'It goes on a wall you can see. Drag it along the wall.':'New pieces appear in the middle of the room. Drag them where you like.'}</p>`
@@ -1308,6 +1308,10 @@ const ED={kind:'critter',fr:null,w:16,h:16,n:16,name:'',src:{kind:'new'},link:nu
 const curI=()=>ED.kind==='critter'?FI(ED.st,ED.an,ED.f):0;
 const targets=()=>ED.kind==='critter'&&ED.both?[FI(ED.st,ED.an,0),FI(ED.st,ED.an,1)]:[curI()];
 document.querySelectorAll('[data-ico]').forEach(b=>b.innerHTML=svg(b.dataset.ico));
+/* on-screen keyboard: sheets fit the part of the screen above it, and the field you type in scrolls into view */
+{const V=window.visualViewport,st=document.documentElement.style;
+  if(V){const fit=()=>{st.setProperty('--vvh',V.height+'px');st.setProperty('--vvt',V.offsetTop+'px')};V.addEventListener('resize',fit);V.addEventListener('scroll',fit);fit()}
+  document.addEventListener('focusin',e=>{const t=e.target;if(!t.matches('input:not([type=checkbox]):not([type=range]),textarea'))return;setTimeout(()=>{if(document.activeElement===t)t.scrollIntoView({block:'center',behavior:'smooth'})},350)})}
 function edOpen(o){
   if(o.kind==='item'){ED.use=sanUse(o.use);ED.vox=centerVox(o.vox||newVox());EVC.tx=EVC.ty=EVC.tz=0;ED.wall=!!o.wall||WALLCAT(okCat(o.cat));o={...o,fr:[new Uint8Array(4)],w:2,h:2}}
   ED.kind=o.kind;ED.cat=okCat(o.cat);ED.fr=o.fr.map(u=>u.slice());ED.w=o.w||Math.round(Math.sqrt(o.fr[0].length));ED.h=o.h||ED.w;ED.n=ED.w;ED.name=o.name;ED.src=o.src||{kind:'new'};ED.link=o.link||null;ED.flat=!!o.flat;ED.from=o.from||ED.from;
