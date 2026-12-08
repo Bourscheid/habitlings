@@ -279,6 +279,10 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
   <div class="body"><h2 id="pT">Planner</h2><div id="pBody" class="pl"></div></div>
   <div class="bb"><button class="x" data-act="close" aria-label="Close">✕</button></div>
 </div></div>
+<div class="ov" id="ovRep"><div class="sh wb" role="dialog" aria-modal="true" aria-labelledby="rpT">
+  <div class="body"><h2 id="rpT">Replace?</h2><p id="rpBody"></p></div>
+  <div class="bb"><button class="x" data-act="close" aria-label="Cancel" title="Cancel">✕</button><div class="act"><button class="b" data-act="rpCopy">Save as a copy</button><button class="b y" data-act="rpYes">Replace</button></div></div>
+</div></div>
 <div class="ov" id="ovSave"><div class="sh wb" role="dialog" aria-modal="true" aria-labelledby="svT">
   <div class="body"><h2 id="svT">Save your changes?</h2><p id="svBody"></p></div>
   <div class="bb"><button class="x" data-act="close" aria-label="Keep decorating" title="Keep decorating">✕</button><div class="act" id="svAct"></div></div>
@@ -1890,13 +1894,26 @@ function renderColTool(){const dd=$('#ddAct'),t=CT.t,head=title=>`<div class="ah
   dd.innerHTML=h;
   const any=$('#rcAny');if(any)any.addEventListener('input',e=>{CT.to=e.target.value.toLowerCase();dd.querySelectorAll('[data-act=rcTo]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.h===CT.to))});
   const hr=$('#hueR');if(hr){hr.addEventListener('input',e=>{const d=+e.target.value;$('#hueV').textContent=(d>0?'+':'')+d+'°'});hr.addEventListener('change',e=>{CT.hue=+e.target.value;hueSet(CT.hue);if(CT.hue)sfx('pen')})}}
-function edSave(copy){
+/* saving over a model asks first; replacing also updates every copy of it placed in your houses */
+function edSave(copy,sure){
   const name=(ED.name||'').trim().slice(0,30)||'Untitled';ED.name=name;
   let t=!copy&&ED.src.kind==='set'?S.sets.find(x=>x.id===ED.src.id&&x.kind===ED.kind):null;
   if(ED.kind==='item'&&!voxBox(ED.vox)){toast('Add at least one voxel first.');return}
+  if(t&&!sure){const n=placedOf(t);$('#rpT').textContent=`Replace “${t.name}”?`;
+    $('#rpBody').textContent=`Your changes replace “${t.name}” in your collection${n?` and the ${n===1?'copy':n+' copies'} placed in your house${n===1?'':'s'}`:''}. You can’t undo this.`;closeDrops();openOv('ovRep');return}
+  const old=t?{vox:t.vox,px:t.sprite&&t.sprite[0]}:null;
   const body=ED.kind==='critter'?{w:ED.w,h:ED.h,sprite:encSet(ED.fr)}:ED.kind==='item'?{style:ED.style,cat:ED.cat,wall:!!ED.wall,flat:!!ED.flat,vox:encVox(ED.vox),use:sanUse(ED.use)}:{style:ED.style,w:ED.w,h:ED.h,flat:false,sprite:[encF(ED.fr[0])]};
   if(t)Object.assign(t,{name},body);else{t={id:uid(),name:copy&&ED.src.kind==='set'?name+' copy':name,kind:ED.kind,...body,upd:0};S.sets.push(t)}
-  persist('set',t);if(!ED.link)ED.src={kind:'set',id:t.id};ED.dirty=false;closeDrops();renderEd();sfx('save');toast(`Saved “${t.name}” to your collection.`)}
+  persist('set',t);const n=old?replacePlaced(old,t):0;if(!ED.link)ED.src={kind:'set',id:t.id};ED.dirty=false;closeDrops();renderEd();sfx('save');
+  toast(old?`Replaced “${t.name}” in your collection${n?` and ${n} placed cop${n===1?'y':'ies'}`:''}.`:`Saved “${t.name}” to your collection.`)}
+/* copies of a collection model in the houses: furniture with the same voxels, or floors, walls and blocks wearing the same pattern */
+function placedOf(t){let n=0;for(const st in STYLES){const d=S.decor[st];if(!d)continue;
+  if(t.kind==='item')n+=[...d.items,...(d.stored||[])].filter(it=>it.vox===t.vox).length;
+  else if(t.kind==='tile'){const px=t.sprite[0];n+=(d.floor.px===px)+(d.wall.px===px)+(d.levels||[]).filter(l=>l.pat.px===px).length}}return n}
+function replacePlaced(old,t){let n=0;for(const st in STYLES){const d=S.decor[st];if(!d)continue;let ch=0;
+  if(t.kind==='item'&&old.vox)for(const it of[...d.items,...(d.stored||[])])if(it.vox===old.vox){Object.assign(it,{vox:t.vox,name:t.name,use:t.use,flat:!!t.flat,cat:t.cat});if(!it.wall)settle(it);n++;ch=1}
+  if(t.kind==='tile'&&old.px){const P={w:t.w,h:t.h,px:t.sprite[0]};if(d.floor.px===old.px){d.floor={...P};n++;ch=1}if(d.wall.px===old.px){d.wall={...P};n++;ch=1}for(const l of d.levels||[])if(l.pat.px===old.px){l.pat={...P};n++;ch=1}}
+  if(ch){decorV++;persist('decor',d)}}return n}
 ec.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 
 /* ---------- open / share / import ---------- */
@@ -2042,6 +2059,7 @@ const ACT={
   placeItem:()=>{if(ED.style!==STYLE){toast(`This piece is for the ${STYLES[ED.style].name} house. Switch style in Settings to place it.`);return}if(!voxBox(ED.vox)){toast('Add at least one voxel first.');return}startEdit();const it=addItem(encVox(ED.vox),($('#eName').value.trim()||'Furniture'),ED.flat,ED.cat,ED.wall,ED.use);ED.link={type:'item',id:it.id,style:STYLE};ED.from='house';EDIT=true;sel={it};renderEd();toast('Added to the house. Tap ← Done and drag it into place.')},
   useWall:()=>useTile('wall'),useFloor:()=>useTile('floor'),
   save:()=>edSave(false),saveCopy:()=>edSave(true),
+  rpYes:()=>{closeOv('ovRep');edSave(false,true)},rpCopy:()=>{closeOv('ovRep');edSave(true)},
   open:()=>openOpen(),
   oKind:b=>openOpen(b.dataset.k),
   oSet:b=>{const t=S.sets.find(x=>x.id===b.dataset.id);if(!t)return;if(t.kind==='critter')edOpen({kind:'critter',fr:decSet(t.sprite,t.w*t.h),w:t.w,h:t.h,name:t.name,src:{kind:'set',id:t.id}});else if(t.kind==='item')edOpen({kind:'item',vox:openVox(t.vox),use:t.use,cat:t.cat,flat:t.flat,wall:t.wall,style:t.style,name:t.name,src:{kind:'set',id:t.id}});else edOpen({kind:t.kind,fr:[decF(t.sprite[0],t.w*t.h)],w:t.w,h:t.h,flat:t.flat,cat:t.cat,style:t.style,name:t.name,src:{kind:'set',id:t.id}});collDone()},
