@@ -759,7 +759,12 @@ function sfx(k){if(!AU||!CONF.sfx||document.hidden)return;const now=performance.
    Furniture shows only its painted voxel faces. Habitlings are flat sprites that always face you.
    Habitling positions: x and y in floor pixels (4 per voxel), h = height in voxels. They walk a voxel grid and climb stairs onto levels. */
 const THREE_URL='https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js';
-let THREE=null;const T3=import(THREE_URL).then(m=>(THREE=m)).catch(()=>null);
+let THREE=null;const T3=import(THREE_URL).then(m=>(THREE=m,pxFilter(m),m)).catch(()=>null);
+/* pixel-art filter: art pixels stay square, but their edges blend over one screen pixel, so they glide smoothly instead of popping as the camera moves */
+function pxFilter(T){const C=T.ShaderChunk;if(C.__px)return;C.__px=1;
+  C.map_pars_fragment+='\n#ifdef USE_MAP\nvec2 pxUv(vec2 uv){vec2 s=vec2(textureSize(map,0)),p=uv*s,c=floor(p+.5);p=c+clamp((p-c)/max(fwidth(p),vec2(1e-4)),-.5,.5);return p/s;}\n#endif\n';
+  C.map_fragment=C.map_fragment.replace('texture2D( map, vMapUv )','texture2D( map, pxUv( vMapUv ) )')}
+const GFX=localStorage.getItem('habitlings.gfx')||'hi';
 const hc=$('#house'),stage=$('#stage'),PXU=VP;
 const DEC=()=>S.decor[STYLE];
 /* the camera. You can turn, slide and zoom the room any time; the Position camera tool (CAMM) saves the view the game opens with. */
@@ -774,11 +779,11 @@ const WALL_ROT=[0,3,2,1],WALL_N=[[0,0,1],[-1,0,0],[0,0,-1],[1,0,0]],wallLen=k=>k
 /* HMODE: which pieces Decorate works on, 'furniture' or 'build' */
 let R3=null,SC=3,decorV=0,HMODE='furniture';
 function decorChanged(save=true){decorV++;if(save)persist('decor',DEC())}
-function sizeHouse(){if(!R3)return;const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;SC=Math.max(1,Math.round(Math.min(w,h)/300));R3.r.setPixelRatio(1/SC);R3.r.setSize(w,h)}
+function sizeHouse(){if(!R3)return;const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;SC=GFX==='hi'?1:Math.max(1,Math.round(Math.min(w,h)/300));R3.r.setPixelRatio(GFX==='hi'?Math.min(devicePixelRatio||1,2):1/SC);R3.r.setSize(w,h)}
 new ResizeObserver(sizeHouse).observe(stage);
 /* textures */
 const TEXC=new WeakMap();
-function texOf(cv,rep){let t=TEXC.get(cv);if(!t){const T=THREE;t=new T.CanvasTexture(cv);t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false;t.colorSpace=T.SRGBColorSpace;if(rep){t.wrapS=t.wrapT=T.RepeatWrapping}TEXC.set(cv,t)}return t}
+function texOf(cv,rep){let t=TEXC.get(cv);if(!t){const T=THREE;t=new T.CanvasTexture(cv);t.magFilter=t.minFilter=T.LinearFilter;t.generateMipmaps=false;t.colorSpace=T.SRGBColorSpace;if(rep){t.wrapS=t.wrapT=T.RepeatWrapping}TEXC.set(cv,t)}return t}
 /* a tiling texture whose UVs are in voxels */
 const PATC=new Map();function patTex(t){const k=t.px+'|'+t.w;let x=PATC.get(k);if(!x){x=texOf(pxCv(decF(t.px,t.w*t.h)||new Uint8Array(t.w*t.h),t.w,t.h),true);x.repeat.set(PXU/t.w,PXU/t.h);if(PATC.size>60)PATC.clear();PATC.set(k,x)}return x}
 /* night tint: every house material is multiplied by this */
@@ -791,10 +796,11 @@ function voxMesh(m,ghost){const T=THREE,faces=[];
   for(let z=0;z<VG;z++)for(let y=0;y<VG;y++)for(let x=0;x<VG;x++){const v=vi(x,y,z);if(!m.occ[v])continue;
     for(let d=0;d<6;d++){if(!exposed(m,x,y,z,d))continue;if(!ghost){const t=m.tex[d];let any=0;for(let k=0;k<16;k++)if(t[v*16+k]){any=1;break}if(!any)continue}faces.push([x,y,z,d,v])}}
   if(!faces.length)return null;
-  const n=faces.length,cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols),aw=cols*VP,ah=rows*VP,cv=document.createElement('canvas');cv.width=aw;cv.height=ah;
+  /* each face gets a 1-pixel border repeating its edge, so the smooth pixel filter never picks up a neighbour's colour */
+  const n=faces.length,cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols),TS=VP+2,aw=cols*TS,ah=rows*TS,cv=document.createElement('canvas');cv.width=aw;cv.height=ah;
   const cx=cv.getContext('2d'),im=cx.createImageData(aw,ah),D=im.data,pos=new Float32Array(n*18),uv=new Float32Array(n*12),col=new Float32Array(n*18);
-  faces.forEach(([x,y,z,d,v],i)=>{const ax=(i%cols)*VP,ay=Math.floor(i/cols)*VP,t=m.tex[d];
-    for(let pv=0;pv<VP;pv++)for(let pu=0;pu<VP;pu++){const val=t[v*16+pv*VP+pu],o=((ay+pv)*aw+ax+pu)*4;let q=RGB[val];
+  faces.forEach(([x,y,z,d,v],i)=>{const ax=(i%cols)*TS+1,ay=Math.floor(i/cols)*TS+1,t=m.tex[d];
+    for(let gv=-1;gv<=VP;gv++)for(let gu=-1;gu<=VP;gu++){const pu=Math.min(VP-1,Math.max(0,gu)),pv=Math.min(VP-1,Math.max(0,gv)),val=t[v*16+pv*VP+pu],o=((ay+gv)*aw+ax+gu)*4;let q=RGB[val];
       if(!val&&ghost)q=pu===0||pv===0?[86,110,136]:[58,78,100];if(q){D[o]=q[0];D[o+1]=q[1];D[o+2]=q[2];D[o+3]=255}}
     const N=DIRS[d],U=FU[d],V=FV[d],TL=[x+.5+N[0]/2-U[0]/2-V[0]/2,y+.5+N[1]/2-U[1]/2-V[1]/2,z+.5+N[2]/2-U[2]/2-V[2]/2];
     const P=(a,b)=>[TL[0]+U[0]*a+V[0]*b,TL[1]+U[1]*a+V[1]*b,TL[2]+U[2]*a+V[2]*b];
@@ -959,7 +965,7 @@ const BMP={food:{r:[' # ','###','###'],c:'#e8434f'}};
 let foodCv=null;function foodCanvas(){if(foodCv)return foodCv;const c=document.createElement('canvas');c.width=5;c.height=5;const x=c.getContext('2d');x.fillStyle=PAL[1];x.fillRect(0,0,5,5);x.fillStyle=PAL[2];BMP.food.r.forEach((row,j)=>{for(let i=0;i<3;i++)if(row[i]==='#')x.fillRect(i+1,j+1,1,1)});return foodCv=c}
 async function init3D(){const T=await T3;
   if(!T){const h=$('#hint');h.textContent='The 3D house couldn’t load. Check your internet connection and reload.';h.hidden=false;return}
-  const r=new T.WebGLRenderer({canvas:hc,antialias:false});r.setClearColor('#0b1524');
+  const r=new T.WebGLRenderer({canvas:hc,antialias:GFX==='hi'});r.setClearColor('#0b1524');
   const sc=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,500);
   const floor=new T.Mesh(new T.PlaneGeometry(ROOM.W,ROOM.D),new T.MeshBasicMaterial());floor.material.userData.base=1;floor.rotation.x=-Math.PI/2;floor.position.set(ROOM.W/2,0,ROOM.D/2);sc.add(floor);
   const skirtMat=new T.MeshBasicMaterial({color:PAL[2]});skirtMat.userData.base=1;
@@ -977,7 +983,7 @@ function syncRoom(){const d=DEC();
   buildWalls();
   for(const it of d.items)itemObj(it);for(const l of d.levels||[])levelObj(l)}
 function placeCam(){const c=R3.cam,w=stage.clientWidth||1,h=stage.clientHeight||1,a=w/h,S0=25/CAM.zoom;
-  const hw=a>=1?S0*a:S0,hh=a>=1?S0:S0/a;c.left=-hw+CAM.sx;c.right=hw+CAM.sx;c.top=hh+CAM.sy;c.bottom=-hh+CAM.sy;c.updateProjectionMatrix();
+  const hw=a>=1?S0*a:S0,hh=a>=1?S0:S0/a,q=GFX==='hi'?0:2*hh*SC/h,sn=v=>q?Math.round(v/q)*q:v,sx=sn(CAM.sx),sy=sn(CAM.sy);c.left=-hw+sx;c.right=hw+sx;c.top=hh+sy;c.bottom=-hh+sy;c.updateProjectionMatrix();
   /* always aimed at the room's centre, so turning spins the room around its middle; the slide moves the view window */
   const tx=ROOM.W/2,ty=10,tz=ROOM.D/2,dd=140;c.position.set(tx+dd*Math.cos(CAM.el)*Math.sin(CAM.az),ty+dd*Math.sin(CAM.el),tz+dd*Math.cos(CAM.el)*Math.cos(CAM.az));c.lookAt(tx,ty,tz)}
 /* a wall faces you when the camera is on the room side of it */
