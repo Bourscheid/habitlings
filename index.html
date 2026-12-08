@@ -836,11 +836,13 @@ function buildWalls(){const T=THREE,d=DEC();
     const sk=R3.skirt[k];while(sk.children.length){const c=sk.children.pop();c.geometry.dispose()}
     let x=0;const segs=[];for(const h of holes.filter(h=>h[2]<.7)){if(h[0]>x)segs.push([x,h[0]]);x=Math.max(x,h[1])}if(x<wallLen(k))segs.push([x,wallLen(k)]);
     for(const[a,b]of segs){const m=new T.Mesh(new T.PlaneGeometry(b-a,.25),R3.skirtMat);m.position.set((a+b)/2,.5,.01);sk.add(m)}})}
+/* pieces that lie flat (rugs) sit sunk into the floor with only a sliver showing, so habitlings and furniture standing on them don't sink in */
+const FLAT_TOP=.04;
 function itemObj(it){const T=THREE;let o=R3.items.get(it.id);if(o&&o.vox!==it.vox){R3.sc.remove(o.g);disposeMesh(o.mesh);o=null}
   if(!o){const m=decVox(it.vox),g=new T.Group(),mesh=m?voxMesh(m,false):null;if(mesh){mesh.material.userData.base=1;tintMat(mesh.material);g.add(mesh)}o={vox:it.vox,g,mesh,ghost:false};R3.sc.add(g);R3.items.set(it.id,o)}
   const b=boxOf(it);if(o.mesh&&b){o.mesh.userData.it=it;o.mesh.position.set(-(b.x0+b.sx/2),-b.y0,it.wall?-b.z0:-(b.z0+b.sz/2))}
   o.g.rotation.y=rotOf(it)*Math.PI/2;
-  if(it.wall)o.g.position.set(...wallPoint(it.wl,it.u,it.y));else o.g.position.set(it.x,(it.flat&&b?.25-b.sy:0)+(it.y||0),it.z);
+  if(it.wall)o.g.position.set(...wallPoint(it.wl,it.u,it.y));else o.g.position.set(it.x,(it.flat&&b?FLAT_TOP-b.sy:0)+(it.y||0),it.z);
   return o}
 function levelObj(l){const T=THREE;let o=R3.levels.get(l.id);const key=l.sw+'x'+l.sd+'|'+l.pat.px;
   if(o&&o.key!==key){R3.sc.remove(o.mesh);o.mesh.geometry.dispose();o.mesh.material.dispose();o=null}
@@ -1002,7 +1004,7 @@ function drawHouse(dt,night){if(!R3)return;const now=Date.now();hatchDue(now);
     {const m=o.mesh.material;if(m.transparent!==build){m.transparent=build;m.opacity=build?.2:1;m.alphaTest=build?.01:.5;m.depthWrite=!build;m.needsUpdate=true}}
     if(a.mx!=null){const s=a.mx*ca-a.my*sa;if(Math.abs(s)>.05)a.sdir=s<0?-1:1}
     const sp=habFr(h),x=a.x/PXU,z=a.y/PXU;o.mesh.scale.set(sp.w/PXU*K*(a.sdir||1),sp.h/PXU*K,1);o.mesh.position.set(x,a.h,z);o.mesh.rotation.y=CAM.az;
-    const w=h.stage===0?7:Math.max(5,Math.round(sp.w*.6));o.sh.scale.setScalar(w/2/PXU*K);o.sh.position.set(x,a.h+.03,z);o.sh.visible=!build;
+    const w=h.stage===0?7:Math.max(5,Math.round(sp.w*.6));o.sh.scale.setScalar(w/2/PXU*K);o.sh.position.set(x,a.h+FLAT_TOP+.03,z);o.sh.visible=!build;
     o.food.visible=a.eat>1.2;if(o.food.visible){o.food.scale.setScalar(K);o.food.position.set(x+ca*(a.sdir||1)*1.6*K,a.h+sp.h/PXU*.75*K,z-sa*(a.sdir||1)*1.6*K);o.food.rotation.y=CAM.az}}
   if(TAPM){TAPM.t-=dt;if(TAPM.t<=0){TAPM=null;R3.ring.visible=false}else{R3.ring.visible=true;R3.ring.position.set(TAPM.x/PXU,TAPM.h+.05,TAPM.y/PXU);R3.ring.scale.setScalar(((.7-TAPM.t)*14+2)/PXU);R3.ring.material.opacity=Math.min(1,TAPM.t*3)}}
   let so=null;if(EDIT&&sel){if(sel.it&&DEC().items.includes(sel.it)){const o=R3.items.get(sel.it.id);so=o&&o.mesh}else if(sel.lv&&(DEC().levels||[]).includes(sel.lv)){const o=R3.levels.get(sel.lv.id);so=o&&o.mesh}}
