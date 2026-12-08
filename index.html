@@ -447,6 +447,7 @@ const ICONS={
   sofa:'M20 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3M2 11v5a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-5a2 2 0 0 0-4 0v2H6v-2a2 2 0 0 0-4 0zM4 18v2M20 18v2',
   bath:'M9 6L6.5 3.5a1.5 1.5 0 0 0-2.1 0L4 4a1.5 1.5 0 0 0 0 2.1V12M2 12h20M7 19v2M17 19v2M3 12v3a4 4 0 0 0 4 4h10a4 4 0 0 0 4-4v-3',
   kitchen:'M2 12h20M20 12v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8M4 8l16-4M8.9 6.8l-.5-1.8a2 2 0 0 1 1.5-2.4l1.9-.5a2 2 0 0 1 2.4 1.5l.5 1.8',
+  decorI:'M12 22V12M12 12c0-4 3-7 7-7 0 4-3 7-7 7zM12 15c0-3-2.5-5.5-6-5.5 0 3.5 2.5 5.5 6 5.5zM8 22h8',
   tiles:'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18M15 3v18',
   brick:'M3 5h18v14H3zM3 10h18M3 15h18M9 5v5M15 10v5M9 15v4M15 15v4',
   upload:'M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4M17 8l-5-5-5 5M12 3v12',
@@ -492,9 +493,9 @@ let MAIN_FR=null;const starterRes=()=>MAIN_FR||(MAIN_FR=decSet(MAIN_LOOK));
 const starter=()=>starterRes();
 
 /* rooms for furniture */
-const CATS=['bedroom','livingroom','bathroom','kitchen'],BCATS=['floor','walls','windows','doors','stairs'],ALLCATS=[...CATS,...BCATS];
-const CAT_L={bedroom:'Bedroom',livingroom:'Living room',bathroom:'Bathroom',kitchen:'Kitchen',floor:'Floor',walls:'Walls',windows:'Windows',doors:'Doors',stairs:'Stairs',levels:'Floor levels'};
-const CAT_I={bedroom:'bed',livingroom:'sofa',bathroom:'bath',kitchen:'kitchen',floor:'tiles',walls:'wallI',windows:'windowI',doors:'doorI',stairs:'stairsI',levels:'levelsI'};
+const CATS=['bedroom','livingroom','bathroom','kitchen','decor'],BCATS=['floor','walls','windows','doors','stairs'],ALLCATS=[...CATS,...BCATS];
+const CAT_L={bedroom:'Bedroom',livingroom:'Living room',bathroom:'Bathroom',kitchen:'Kitchen',decor:'Decoration',floor:'Floor',walls:'Walls',windows:'Windows',doors:'Doors',stairs:'Stairs',levels:'Floor levels'};
+const CAT_I={bedroom:'bed',livingroom:'sofa',bathroom:'bath',kitchen:'kitchen',decor:'decorI',floor:'tiles',walls:'wallI',windows:'windowI',doors:'doorI',stairs:'stairsI',levels:'levelsI'};
 const okCat=c=>ALLCATS.includes(c)?c:'livingroom';
 /* building pieces: windows and doors hang on a wall (doors cut a real opening); floor and stairs pieces are surfaces habitlings can walk on */
 const isBuild=c=>BCATS.includes(c),WALLCAT=c=>c==='windows'||c==='doors',SURF=c=>c==='floor'||c==='stairs';
@@ -560,13 +561,13 @@ const VLIB={
   sofa:{n:'Sofa',cat:'livingroom',make:()=>vbuild(b=>{b(0,0,0,9,2,4,(X,Y,d)=>d===TOP&&X%12===0?1:null);b(0,2,0,9,3,1);b(0,2,1,1,1,3);b(8,2,1,1,1,3)})},
   chair:{n:'Chair',cat:'livingroom',make:()=>vbuild(b=>{for(const[x,z]of[[0,0],[2,0],[0,2],[2,2]])b(x,0,z,1,1,1);b(0,1,0,3,1,3);b(0,2,0,3,3,1,(X,Y,d)=>d===FRONT&&Y%3===0?1:null)})},
   table:{n:'Table',cat:'kitchen',make:()=>vbuild(b=>{for(const[x,z]of[[0,0],[5,0],[0,3],[5,3]])b(x,0,z,1,2,1);b(0,2,0,6,1,4)})},
-  lamp:{n:'Floor lamp',cat:'livingroom',make:()=>vbuild(b=>{b(0,0,0,3,1,3);b(1,1,1,1,5,1);b(0,6,0,3,2,3,(X,Y,d)=>d!==TOP&&(X+Y)%2===0?1:null)})},
-  plant:{n:'Plant',cat:'livingroom',make:()=>vbuild(b=>{b(1,0,1,3,2,3);b(0,2,0,5,4,5,(X,Y)=>(X*3+Y*5)%7===0?1:null)})},
+  lamp:{n:'Floor lamp',cat:'decor',make:()=>vbuild(b=>{b(0,0,0,3,1,3);b(1,1,1,1,5,1);b(0,6,0,3,2,3,(X,Y,d)=>d!==TOP&&(X+Y)%2===0?1:null)})},
+  plant:{n:'Plant',cat:'decor',make:()=>vbuild(b=>{b(1,0,1,3,2,3);b(0,2,0,5,4,5,(X,Y)=>(X*3+Y*5)%7===0?1:null)})},
   shelf:{n:'Bookshelf',cat:'livingroom',make:()=>vbuild(b=>b(0,0,0,6,7,2,(X,Y,d)=>d!==FRONT?null:(Y%9===0?1:(Y%9>2&&X%3===0)?1:null)))},
   tv:{n:'TV',cat:'livingroom',make:()=>vbuild(b=>{b(0,0,0,6,2,2,(X,Y,d)=>d===FRONT&&X===12?1:null);b(0,2,0,6,4,1,(X,Y,d)=>d===FRONT&&X>1&&X<22&&Y>1&&Y<14&&!(X===4&&Y===4)?1:null)})},
-  rug:{n:'Rug',cat:'livingroom',flat:1,make:()=>vbuild(b=>b(0,0,0,10,1,7,(X,Y,d)=>d===TOP&&(X===3||Y===3||X===36||Y===24||((X+Y)%6===0&&X>4&&X<35&&Y>4&&Y<23))?1:null))},
+  rug:{n:'Rug',cat:'decor',flat:1,make:()=>vbuild(b=>b(0,0,0,10,1,7,(X,Y,d)=>d===TOP&&(X===3||Y===3||X===36||Y===24||((X+Y)%6===0&&X>4&&X<35&&Y>4&&Y<23))?1:null))},
   window:{n:'Window',cat:'windows',wall:1,make:()=>vbuild(b=>b(0,0,0,5,6,1,(X,Y,d)=>d===FRONT&&X>1&&X<18&&Y>1&&Y<22&&X!==10&&Y!==12&&!((X+Y)%9===0&&X<9&&Y<11)?1:null))},
-  picture:{n:'Picture',cat:'livingroom',wall:1,make:()=>vbuild(b=>b(0,0,0,4,3,1,(X,Y,d)=>d!==FRONT?null:(X>1&&X<14&&Y>1&&Y<10)?((Y>6||Y>11-X/2&&Y>14-X)?2:1):null))},
+  picture:{n:'Picture',cat:'decor',wall:1,make:()=>vbuild(b=>b(0,0,0,4,3,1,(X,Y,d)=>d!==FRONT?null:(X>1&&X<14&&Y>1&&Y<10)?((Y>6||Y>11-X/2&&Y>14-X)?2:1):null))},
   mirror:{n:'Mirror',cat:'bathroom',wall:1,make:()=>vbuild(b=>b(0,0,0,3,4,1,(X,Y,d)=>d===FRONT&&X>1&&X<10&&Y>1&&Y<14&&(X+Y)%5!==0?1:null))},
   tub:{n:'Bathtub',cat:'bathroom',make:()=>vbuild(b=>b(0,0,0,9,3,5,(X,Y,d)=>d===TOP&&X>2&&X<33&&Y>2&&Y<17?((X+Y*2)%11===0?2:1):null))},
   toilet:{n:'Toilet',cat:'bathroom',make:()=>vbuild(b=>{b(0,0,0,3,4,1);b(0,0,1,3,2,3,(X,Y,d)=>d===TOP&&X>2&&X<9&&Y>2&&Y<10?1:null)})},
@@ -580,7 +581,7 @@ const VLIB={
   fence:{n:'Fence',cat:'walls',make:()=>vbuild(b=>{for(const x of[0,4,7])b(x,0,0,1,5,1,(X,Y,d)=>d===TOP?1:null);b(0,1,0,8,1,1);b(0,3,0,8,1,1)})},
   shower:{n:'Shower',cat:'bathroom',make:()=>vbuild(b=>{b(0,0,0,4,1,4,(X,Y,d)=>d===TOP&&(X-8)**2+(Y-8)**2<3?1:null);b(0,1,0,4,11,1,(X,Y,d)=>d===FRONT&&(X%4===0||Y%4===0)?1:null);b(3,1,1,1,9,1);b(1,9,1,2,1,2,(X,Y,d)=>d===1&&(X+Y)%2===0?1:null)})},
   towelrail:{n:'Towel rail',cat:'bathroom',wall:1,make:()=>vbuild(b=>b(0,0,0,4,4,1,(X,Y,d)=>d===FRONT&&(Y===3||Y>5&&Y<13&&X>2&&X<13&&(X%4===0||Y===12))?1:null))},
-  bathmat:{n:'Bath mat',cat:'bathroom',flat:1,make:()=>vbuild(b=>b(0,0,0,5,1,3,(X,Y,d)=>d===TOP&&X>1&&X<18&&Y>1&&Y<10&&Y%3===0?1:null))},
+  bathmat:{n:'Bath mat',cat:'decor',flat:1,make:()=>vbuild(b=>b(0,0,0,5,1,3,(X,Y,d)=>d===TOP&&X>1&&X<18&&Y>1&&Y<10&&Y%3===0?1:null))},
   basket:{n:'Laundry basket',cat:'bathroom',make:()=>vbuild(b=>b(0,0,0,3,3,3,(X,Y,d)=>d===TOP?(X>1&&X<10&&Y>1&&Y<10?1:null):(X+Y)%3===0?1:null))},
   bathcab:{n:'Bathroom cabinet',cat:'bathroom',make:()=>vbuild(b=>{b(0,0,0,4,4,3,(X,Y,d)=>d===FRONT&&(X===8||Y===2||(Y===9&&(X===6||X===10)))?1:null);b(1,4,1,2,1,1,(X,Y,d)=>d===TOP&&X>2&&X<6?1:null)})},
   ofuro:{n:'Ofuro',cat:'bathroom',use:{role:'bath'},make:()=>vbuild(b=>b(0,0,0,5,4,5,(X,Y,d)=>d===TOP?(X<3||Y<3||X>16||Y>16?2:(X*2+Y)%9===0?1:null):(X%4===0||Y===3||Y===12)?1:null))},
@@ -589,7 +590,7 @@ const VLIB={
   upper:{n:'Upper cabinet',cat:'kitchen',wall:1,make:()=>vbuild(b=>b(0,0,0,6,3,1,(X,Y,d)=>d===FRONT&&(X===12||Y===2&&(X===9||X===14))?1:null))},
   microwave:{n:'Microwave',cat:'kitchen',make:()=>vbuild(b=>b(0,0,0,3,2,2,(X,Y,d)=>d===FRONT&&(X>1&&X<8&&Y>1&&Y<6?((X+Y)%4===0?2:1):X===9&&Y%2===0)?1:null))},
   bin:{n:'Trash bin',cat:'kitchen',make:()=>vbuild(b=>{b(0,0,0,2,3,2,(X,Y,d)=>d!==TOP&&d!==3&&X%3===1&&Y>1?1:null);b(0,3,0,2,1,2,(X,Y,d)=>d===TOP&&Y===3&&X>1&&X<6?1:null)})},
-  pot:{n:'Plant pot',cat:'kitchen',make:()=>vbuild(b=>{b(0,0,0,2,1,2,(X,Y,d)=>d!==TOP&&Y===1?1:null);b(0,1,0,2,2,2,(X,Y)=>(X*3+Y*5)%7===0?1:null)})},
+  pot:{n:'Plant pot',cat:'decor',make:()=>vbuild(b=>{b(0,0,0,2,1,2,(X,Y,d)=>d!==TOP&&Y===1?1:null);b(0,1,0,2,2,2,(X,Y)=>(X*3+Y*5)%7===0?1:null)})},
   counter:{n:'Kitchen counter',cat:'kitchen',make:()=>vbuild(b=>b(0,0,0,6,4,3,(X,Y,d)=>d===FRONT&&(Y===2||X===12||Y>5&&Y<7&&(X===9||X===14))?1:null))}};
 const VLC={};const vlib=k=>VLC[k]||(VLC[k]=encVox(VLIB[k].make()));
 function defTile(which,style){
@@ -651,7 +652,7 @@ function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if
 function toCollection(it,style){if(S.sets.some(t=>t.kind==='item'&&t.vox===it.vox))return;
   const t={id:uid(),name:it.name,kind:'item',style,cat:okCat(it.cat),wall:!!it.wall,flat:!!it.flat,vox:it.vox,use:it.use,upd:0};S.sets.push(t);persist('set',t)}
 function unstoreAll(){for(const s in STYLES){const d=S.decor[s];if(d&&d.stored&&d.stored.length){d.stored.forEach(it=>toCollection(it,s));d.stored=[];persist('decor',d)}}}
-const SEED_V=6;
+const SEED_V=7;
 function seedStarters(){
   const v=S.seedV|0;if(v>=SEED_V)return;const have=new Set(S.sets.map(t=>t.id)),add=t=>{if(!have.has(t.id))S.sets.push(t)};
   if(v<1){SP_L.forEach((n,r)=>add({id:'st_c'+r,name:n,kind:'critter',w:16,h:16,sprite:MAIN_LOOK.slice(),upd:1}));
@@ -669,6 +670,10 @@ function seedStarters(){
       d.items=d.items.filter(it=>{if(!(it.name==='Wall piece'&&it.cat==='walls'))return true;const b=boxOf(it);ch=1;if(b){const r=it.rot&1,l={id:uid(),k:'wall',x:it.x,z:it.z,y:it.y||0,sw:r?b.sz:b.sx,sd:r?b.sx:b.sz,sh:Math.min(ROOM.H,b.sy),pat:{...d.wall}};settleLv(l);d.levels.push(l)}return false});
       if(d.stored){const n=d.stored.length;d.stored=d.stored.filter(it=>!(it.name==='Wall piece'&&it.cat==='walls'));if(n!==d.stored.length)ch=1}
       if(ch)persist('decor',d)}}
+  /* v7: decorations get their own tab */
+  if(v>=1&&v<7){const DK=['plant','picture','rug','lamp','bathmat','pot'],names=new Set(DK.map(k=>VLIB[k].n));
+    for(const k of DK){const t=S.sets.find(x=>x.id==='st_v_'+k);if(t&&t.cat!=='decor'){t.cat='decor';persist('set',t)}}
+    for(const st in STYLES){const d=S.decor[st];if(!d)continue;let ch=0;for(const it of[...d.items,...(d.stored||[])])if(names.has(it.name)&&it.cat!=='decor'&&!isBuild(it.cat)){it.cat='decor';ch=1}if(ch)persist('decor',d)}}
   Object.keys(VLIB).forEach(k=>{const L=VLIB[k];add({id:'st_v_'+k,name:L.n,kind:'item',style:'mono16',cat:L.cat,wall:!!L.wall,flat:!!L.flat,vox:vlib(k),...(L.use?{use:L.use}:{}),upd:1})});
   S.seedV=SEED_V;saveLocal()}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
