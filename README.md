@@ -19,7 +19,7 @@ On a phone, use the browser's Add to Home Screen to install it as an app (`manif
 - Hatch wizard: name, habit, hunger and look
 - 3D house with high ceilings that you can turn and zoom. Edit house has two views:
   - Furniture: drag pieces around the floor or along the walls, turn them, add them by room
-  - Building: floors, walls, windows, doors, stairs and floor blocks, with the furniture faded to 20%. Doors snap to a wall and cut a real opening. Floor blocks (1–8 voxels wide and deep, patterned with a floor texture) stack on each other, join side by side at any height, or attach to a wall at height as a mezzanine, and furniture can stand on them. Stairs can hang on a wall at any height to reach a mezzanine
+  - Building: floors, walls, windows, doors, stairs and floor blocks, with the furniture faded to 20%. Doors snap to a wall and cut a real opening. Floor blocks (from 1 voxel up to the whole floor, patterned with a floor texture, added from the Floor tab) stack on each other, join side by side at any height, or attach to a wall at height as a mezzanine, and furniture can stand on them. Stairs can hang on a wall at any height to reach a mezzanine. The house is 24×24 voxels and 28 tall (two 14-voxel storeys). Leaving Decorate asks whether to save your changes or put the house back the way it was
 - Habitlings find their way around the room, climbing stairs onto blocks and mezzanines
 - Voxel furniture: build pieces from voxels in 3D, then paint each side's 4×4-pixel voxel faces; only the painted pixels show in the house
 - Collection of habitling looks, furniture, building pieces and textures, with edit, duplicate and delete; the editor's category picker groups Furniture and Building categories

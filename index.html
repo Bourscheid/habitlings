@@ -199,7 +199,7 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
     <button class="b y" id="begin" data-act="hatch" hidden>Begin</button>
         <div id="storeZone" aria-hidden="true"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7M12 11v10"/></svg> Drop here to put it back in your collection</div>
     <button class="ib fab" id="menuBtn" data-act="settings" aria-label="Menu" title="Menu" data-ico="menu"></button>
-    <div class="fab" id="editBar" hidden><button class="b y" data-act="editDone">Done</button><button class="ib" data-act="addFurn" aria-label="Add furniture" title="Add furniture" data-ico="plus"></button><button class="ib" id="rotBtn" data-act="rotItem" aria-label="Turn the selected piece" title="Turn" data-ico="rotate" hidden></button><button class="ib" data-act="resetHouse" aria-label="Reset house to starter furniture" title="Reset house" data-ico="reset"></button></div>
+    <div class="fab" id="editBar" hidden><button class="b y" data-act="editDone">Done</button><button class="ib" data-act="addFurn" aria-label="Add furniture" title="Add furniture" data-ico="plus"></button><button class="ib" id="rotBtn" data-act="rotItem" aria-label="Turn the selected piece" title="Turn" data-ico="rotate" hidden></button></div>
     <div class="fab" id="camBar" hidden><button class="b y" data-act="camDone">Done</button><button class="ib" data-act="camReset" aria-label="Reset the camera" title="Reset camera" data-ico="reset"></button><button class="ib" data-act="camCopy" aria-label="Copy camera settings as JSON" title="Copy camera JSON" data-ico="copy"></button><button class="b" data-act="camCancel">Cancel</button></div>
   </main>
 </div>
@@ -270,6 +270,10 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
   <div class="body"><h2 id="pT">Planner</h2><div id="pBody" class="pl"></div></div>
   <div class="bb"><button class="x" data-act="close" aria-label="Close">✕</button></div>
 </div></div>
+<div class="ov" id="ovSave"><div class="sh wb" role="dialog" aria-modal="true" aria-labelledby="svT">
+  <div class="body"><h2 id="svT">Save your changes?</h2><p id="svBody"></p></div>
+  <div class="bb"><button class="x" data-act="close" aria-label="Keep decorating" title="Keep decorating">✕</button><div class="act" id="svAct"></div></div>
+</div></div>
 <div class="ov" id="ovB"><div class="sh wb" role="dialog" aria-modal="true" aria-labelledby="bT">
   <div class="body"><h2 id="bT">Floor block</h2><div id="bBody" style="display:grid;gap:14px"></div></div>
   <div class="bb"><button class="x" data-act="close" aria-label="Close">✕</button><div class="act"><button class="b danger" data-act="blkDel">Remove block</button></div></div>
@@ -297,7 +301,7 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
       <li>Each real day is one year of age. Habitlings sleep from 21:00 to 7:00.</li>
       <li>Drag the room to turn it, move two fingers to slide it and pinch to zoom (with a mouse: right-drag slides, the wheel zooms). To keep a view, use Position camera in Settings. Double-tap the floor or the top of any furniture and they all come running, jumping up if they can (Kids 3 voxels, Teens 4, Adults 6).</li>
       <li>They jump on and off furniture, sit on seats, go to bed at night, and walk to a nearby table to eat when you feed them. The game guesses what each piece is from its name; change it in the editor's Actions under “Habitlings use it as”.</li>
-      <li>Decorate has two views, picked at the top. <b>Furniture</b>: drag furniture to move it. To redraw something, open it from your Collection. <b>Building</b>: floors, walls, windows, doors, stairs and floor blocks; furniture fades out. Tap the wall or floor to redraw its texture, tap a block to change its size and pattern.</li><li>Use the turn button to rotate the piece you last moved, drop it on the bar at the bottom to put it back in your collection, and use + to add more. Doors snap to a wall and cut an opening. Floor blocks stack on each other, join side by side, or attach to a wall at height; add stairs so habitlings can climb up, and drag stairs onto a wall to hang them at that height. The reset button puts back the starter house.</li>
+      <li>Decorate has two views, picked at the top. <b>Furniture</b>: drag furniture to move it. To redraw something, open it from your Collection. <b>Building</b>: floors, walls, windows, doors, stairs and floor blocks; furniture fades out. Tap the wall or floor to redraw its texture, tap a block to change its size and pattern.</li><li>Use the turn button to rotate the piece you last moved, drop it on the bar at the bottom to put it back in your collection, and use + to add more. Doors snap to a wall and cut an opening. Floor blocks stack on each other, join side by side, or attach to a wall at height; add stairs so habitlings can climb up, and drag stairs onto a wall to hang them at that height. Add floor blocks from the Floor tab.</li><li>When you tap Done, you can save your changes or put the house back the way it was before you started decorating.</li>
     </ul></div></div>
   <div class="bb"><button class="x" data-act="close" aria-label="Close">✕</button></div>
 </div></div>
@@ -578,14 +582,14 @@ function defTile(which,style){
     px[y*16+x]=col?(which==='wall'?(on?34:33):(on?36:35)):(on?2:1)}
   return col?{w:32,h:32,px:up2(px,16,16)}:{w:16,h:16,px}}
 /* the room: floor W×D voxels, walls H tall. Walls: 0 back (z=0), 1 right (x=W), 2 front (z=D), 3 left (x=0). */
-const ROOM={W:24,D:24,H:40};
+const ROOM={W:24,D:24,H:28};
 function vItem(key,o){const L=VLIB[key];return{id:uid(),name:L.n,cat:L.cat,wall:!!L.wall,flat:!!L.flat,vox:vlib(key),x:12,z:12,y:0,u:12,rot:0,wl:0,...o}}
 function defaultDecor(style){
   const tile=w=>{const t=defTile(w,style);return{w:t.w,h:t.h,px:encF(t.px)}};
   return{id:style,ver:3,wall:tile('wall'),floor:tile('floor'),items:[vItem('rug',{x:12,z:12.5}),vItem('window',{wl:0,u:7.5,y:6}),vItem('window',{wl:0,u:16.5,y:6}),vItem('picture',{wl:3,u:8,y:8}),vItem('picture',{wl:1,u:15,y:8}),vItem('door',{wl:3,u:17.5,y:0}),
     vItem('sofa',{x:12.5,z:4}),vItem('plant',{x:3.5,z:3.5}),vItem('lamp',{x:20.5,z:2.5}),vItem('tv',{x:12,z:21,rot:2}),vItem('shelf',{x:22,z:13,rot:3}),vItem('chair',{x:4.5,z:11.5,rot:1})],levels:[],upd:0}}
 /* floor levels: flat blocks 1 voxel thick, w×d voxels, wearing a floor texture; stacked or fixed to a wall as a mezzanine */
-function sanLevel(l,style){if(!l||typeof l!=='object')return null;const sw=clamp(l.sw|0||4,1,8),sd=clamp(l.sd|0||4,1,8),p=l.pat;
+function sanLevel(l,style){if(!l||typeof l!=='object')return null;const sw=clamp(l.sw|0||4,1,ROOM.W),sd=clamp(l.sd|0||4,1,ROOM.D),p=l.pat;
   const pat=p&&okWH(p.w|0,p.h|0,style)&&decF(p.px,(p.w|0)*(p.h|0))?{w:p.w|0,h:p.h|0,px:p.px}:null;if(!pat)return null;
   return{id:String(l.id||uid()),x:clamp(+l.x||0,sw/2,ROOM.W-sw/2),z:clamp(+l.z||0,sd/2,ROOM.D-sd/2),y:clamp(Math.round(+l.y||0),0,ROOM.H-1),sw,sd,pat}}
 function sanItem(it){if(!it||typeof it!=='object'||!decVox(it.vox))return null;const cat=it.name==='Window'&&it.cat==='livingroom'?'windows':okCat(it.cat);
@@ -780,6 +784,17 @@ const WALL_ROT=[0,3,2,1],WALL_N=[[0,0,1],[-1,0,0],[0,0,-1],[1,0,0]],wallLen=k=>k
 /* HMODE: which pieces Decorate works on, 'furniture' or 'build' */
 let R3=null,decorV=0,HMODE='furniture';
 function decorChanged(save=true){decorV++;if(save)persist('decor',DEC())}
+/* Decorate keeps a copy of the house from when you started, so leaving can save or throw away the changes */
+let DSNAP=null;const decJSON=d=>JSON.stringify({...d,upd:0});
+function startEdit(){if(!EDIT||!DSNAP)DSNAP=decJSON(DEC());EDIT=true}
+const decorDirty=()=>!!DSNAP&&decJSON(DEC())!==DSNAP;
+function endEdit(){EDIT=false;DSNAP=null;sel=null;renderBar()}
+function saveAsk(step){const b=$('#svBody'),a=$('#svAct');
+  if(step===1){$('#svT').textContent='Save your changes?';b.textContent='You changed your house while decorating. Save the new layout, or put the house back the way it was?';
+    a.innerHTML='<button class="b" data-act="svNo">Don’t save</button><button class="b y" data-act="svKeep">Save</button>'}
+  else{$('#svT').textContent='Discard your changes?';b.textContent='Everything you changed while decorating will be lost and the house goes back to how it was. You can’t undo this.';
+    a.innerHTML='<button class="b" data-act="svBack">Go back</button><button class="b danger" data-act="svDrop">Discard changes</button>'}
+  openOv('ovSave')}
 function sizeHouse(){if(!R3)return;const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;R3.r.setPixelRatio(devicePixelRatio||1);R3.r.setSize(w,h)}
 new ResizeObserver(sizeHouse).observe(stage);
 /* textures */
@@ -1116,7 +1131,7 @@ function renderBlock(){const l=blk;if(!l)return;const pats=blockPats();
   <span>Depth</span><div class="row"><button class="tb" data-act="blk" data-k="sd" data-d="-1" aria-label="Shallower">−</button><b>${l.sd}</b><button class="tb" data-act="blk" data-k="sd" data-d="1" aria-label="Deeper">+</button></div>
   <span>Height</span><div class="row"><button class="tb" data-act="blk" data-k="y" data-d="-1" aria-label="Lower">−</button><b>${l.y}</b><button class="tb" data-act="blk" data-k="y" data-d="1" aria-label="Higher">+</button></div></div>
   <h3>Pattern</h3><div class="sps">${pats.map(p=>`<button class="sp" data-act="blkPat" data-id="${esc(p.id)}" aria-pressed="${p.t.px===l.pat.px}"><canvas></canvas>${esc(p.name)}</button>`).join('')}</div>
-  <p class="meta">Sizes from 1 to 8 voxels. Drag a block onto another to stack it, onto a block’s side to join it at the same height, or against a wall to make a mezzanine. Add stairs so habitlings can climb up; drag stairs onto a wall to hang them at that height.</p>`;
+  <p class="meta">Sizes from 1 voxel up to the whole floor (${ROOM.W}×${ROOM.D}). Drag a block onto another to stack it, onto a block’s side to join it at the same height, or against a wall to make a mezzanine. Add stairs so habitlings can climb up; drag stairs onto a wall to hang them at that height.</p>`;
   $('#bBody').querySelectorAll('.sp canvas').forEach((c,i)=>{const t=pats[i].t;putPx(c,decF(t.px,t.w*t.h),t.w,t.h)})}
 function addLevel(pat){const l={id:uid(),x:ROOM.W/2,z:ROOM.D/2,y:0,sw:4,sd:4,pat:{...pat}};settleLv(l);(DEC().levels=DEC().levels||[]).push(l);sel={lv:l};decorChanged();renderBar();return l}
 
@@ -1261,7 +1276,7 @@ function renderPlanner(){const box=$('#pBody');if(!box)return;const now=Date.now
 /* ---------- add furniture ---------- */
 function addItem(vox,name,flat,cat,wall,use){cat=okCat(cat);const it={id:uid(),name,cat,wall:WALLCAT(cat)||!!wall,flat:!!flat,vox,use:sanUse(use),x:ROOM.W/2,z:ROOM.D/2,y:cat==='doors'||!(WALLCAT(cat)||wall)?0:6,u:ROOM.W/2,rot:0,wl:0};if(it.wall){const k=[0,1,2,3].find(wallShown);it.wl=k==null?0:k}settle(it);DEC().items.push(it);decorChanged();return it}
 let fCat='livingroom';
-const trayTabs=()=>HMODE==='build'?[...BCATS,'levels']:CATS;
+const trayTabs=()=>HMODE==='build'?BCATS:CATS;
 function openAddFurn(){renderAddFurn();openOv('ovF')}
 function renderAddFurn(){
   const tabs=trayTabs();if(!tabs.includes(fCat))fCat=tabs[0];
@@ -1271,9 +1286,9 @@ function renderAddFurn(){
   let h='';const cells=[];
   const cell=(u,w,hh,label,attrs)=>{cells.push([u,w,hh]);return`<button class="sp" ${attrs}><canvas></canvas>${esc(label)}</button>`};
   const ts=S.sets.filter(t=>t.kind==='tile'&&t.style===STYLE);
-  if(fCat==='levels'){const pats=blockPats();
-    h=`<div class="sps">${pats.map(p=>cell(decF(p.t.px,p.t.w*p.t.h),p.t.w,p.t.h,p.name,`data-act="addLv" data-id="${esc(p.id)}"`)).join('')}</div><p class="meta">Pick a pattern. A 4×4 block appears in the middle of the room; drag it onto the floor, onto another block or against a wall. Tap it to change its size.</p>`}
-  else{
+  {
+    if(fCat==='floor'){const pats=blockPats();
+      h+=`<h3>Floor blocks</h3><div class="sps">${pats.map(p=>cell(decF(p.t.px,p.t.w*p.t.h),p.t.w,p.t.h,p.name,`data-act="addLv" data-id="${esc(p.id)}"`)).join('')}</div><p class="meta">Pick a pattern for a new block. It appears in the middle of the room: drag it onto the floor, onto or beside another block, or against a wall. Tap it to change its size.</p>`}
     if(fCat==='floor'||fCat==='walls'){const w=fCat==='floor'?'floor':'wall';h+=`<h3>${w==='wall'?'Wall texture':'Floor texture'}</h3>`+(ts.length?`<div class="sps">${ts.map(t=>cell(decF(t.sprite[0],t.w*t.h),t.w,t.h,t.name,`data-act="useTileSet" data-w="${w}" data-id="${esc(t.id)}"`)).join('')}</div>`:'<p class="meta">No textures in your collection yet.</p>')+'<h3>Pieces</h3>'}
     const mine=S.sets.filter(t=>t.kind==='item'&&t.style===STYLE&&okCat(t.cat)===fCat);
     h+=mine.length?`<div class="sps">${mine.map(t=>cell(t.vox,0,0,t.name,`data-act="addSet" data-id="${esc(t.id)}"`)).join('')}</div><p class="meta">${WALLCAT(fCat)?'It goes on a wall you can see. Drag it along the wall.':'New pieces appear in the middle of the room. Drag them where you like.'}</p>`
@@ -1859,8 +1874,12 @@ const ACT={
   saveGame:()=>saveGame(),
   loadGame:()=>$('#loadFile').click(),
   loadDo:()=>applyLoad(),
-  editMode:()=>{closeOv('ovSet');EDIT=true;sel=null;renderBar()},
-  editDone:()=>{EDIT=false;sel=null;renderBar()},
+  editMode:()=>{closeOv('ovSet');startEdit();sel=null;renderBar()},
+  editDone:()=>{if(decorDirty())saveAsk(1);else endEdit()},
+  svKeep:()=>{closeOv('ovSave');endEdit();toast('Your house is saved.')},
+  svNo:()=>saveAsk(2),
+  svBack:()=>saveAsk(1),
+  svDrop:()=>{S.decor[STYLE]=JSON.parse(DSNAP);closeOv('ovSave');decorChanged();endEdit();toast('Changes discarded. Your house is back to how it was.')},
   camOpen:()=>{closeOv('ovConf');closeOv('ovSet');EDIT=false;sel=null;CAMM=true;renderBar()},
   camDone:()=>{CONF.cam={az:CAM.az,el:CAM.el,zoom:CAM.zoom,sx:CAM.sx,sy:CAM.sy};saveConf();CAMM=false;renderBar();toast('Camera saved.')},
   camCancel:()=>{CAMM=false;camLoad();renderBar()},
@@ -1872,7 +1891,7 @@ const ACT={
   rotItem:()=>{if(sel&&sel.lv){const l=sel.lv;[l.sw,l.sd]=[l.sd,l.sw];settleLv(l);decorChanged();sfx('turn');return}const it=sel&&sel.it;if(!it||it.wall)return;it.rot=(it.rot+1)&3;settle(it);decorChanged();sfx('turn')},
   hMode:b=>{if(HMODE===b.dataset.m)return;HMODE=b.dataset.m;sel=null;renderBar();toast(HMODE==='build'?'Building: floors, walls, windows, doors, stairs and blocks.':'Furniture: move, add and redraw furniture.')},
   addLv:b=>{const p=blockPats().find(x=>x.id===b.dataset.id);if(!p)return;addLevel(p.t);closeOv('ovF');sfx('drop');toast('Block added. Drag it into place, or tap it to change its size.')},
-  blk:b=>{const l=blk;if(!l)return;const k=b.dataset.k,d=+b.dataset.d;if(k==='y')l.y=clamp(l.y+d,0,ROOM.H-1);else l[k]=clamp(l[k]+d,1,8);settleLv(l);decorChanged();renderBlock()},
+  blk:b=>{const l=blk;if(!l)return;const k=b.dataset.k,d=+b.dataset.d;if(k==='y')l.y=clamp(l.y+d,0,ROOM.H-1);else l[k]=clamp(l[k]+d,1,k==='sw'?ROOM.W:ROOM.D);settleLv(l);decorChanged();renderBlock()},
   blkPat:b=>{const l=blk;if(!l)return;const p=blockPats().find(x=>x.id===b.dataset.id);if(!p)return;l.pat={...p.t};decorChanged();renderBlock()},
   blkDel:()=>{const l=blk;if(!l)return;DEC().levels=DEC().levels.filter(x=>x!==l);blk=null;sel=null;decorChanged();closeOv('ovB');renderBar();sfx('store');toast('Block removed.')},
   confOpen:()=>{renderConf();openOv('ovConf')},
@@ -1924,10 +1943,8 @@ const ACT={
   help:()=>{closeDrops();openOv('ovHelp')},
   grow:b=>{const[dw,dh]=b.dataset.d.split(',').map(Number);resizeTo(clamp(ED.w+dw,2,MAXW(ED.style)),clamp(ED.h+dh,2,MAXH(ED.style)))},
   resize:()=>resizeTo(Math.round(+$('#eW').value),Math.round(+$('#eH').value)),
-  resetHouse:b=>{if(!b.dataset.armed){b.dataset.armed=1;b.style.background='var(--m)';b.style.color='var(--n)';toast('Tap reset again to put back the starter house.');setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.style.background=b.style.color=''}},3000);return}
-    delete b.dataset.armed;b.style.background=b.style.color='';S.decor[STYLE]=defaultDecor(STYLE);decorChanged();sel=null;renderBar();toast('The house is back to the starter house.')},
   download:()=>downloadPng(),
-  placeItem:()=>{if(ED.style!==STYLE){toast(`This piece is for the ${STYLES[ED.style].name} house. Switch style in Settings to place it.`);return}if(!voxBox(ED.vox)){toast('Add at least one voxel first.');return}const it=addItem(encVox(ED.vox),($('#eName').value.trim()||'Furniture'),ED.flat,ED.cat,ED.wall,ED.use);ED.link={type:'item',id:it.id,style:STYLE};ED.from='house';EDIT=true;sel={it};renderEd();toast('Added to the house. Tap ← Done and drag it into place.')},
+  placeItem:()=>{if(ED.style!==STYLE){toast(`This piece is for the ${STYLES[ED.style].name} house. Switch style in Settings to place it.`);return}if(!voxBox(ED.vox)){toast('Add at least one voxel first.');return}startEdit();const it=addItem(encVox(ED.vox),($('#eName').value.trim()||'Furniture'),ED.flat,ED.cat,ED.wall,ED.use);ED.link={type:'item',id:it.id,style:STYLE};ED.from='house';EDIT=true;sel={it};renderEd();toast('Added to the house. Tap ← Done and drag it into place.')},
   useWall:()=>useTile('wall'),useFloor:()=>useTile('floor'),
   save:()=>edSave(false),saveCopy:()=>edSave(true),
   open:()=>openOpen(),
