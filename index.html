@@ -297,7 +297,7 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
       <li>Each real day is one year of age. Habitlings sleep from 21:00 to 7:00.</li>
       <li>Drag the room to turn it, move two fingers to slide it and pinch to zoom (with a mouse: right-drag slides, the wheel zooms). To keep a view, use Position camera in Settings. Double-tap the floor or the top of any furniture and they all come running, jumping up if they can (Kids 3 voxels, Teens 4, Adults 6).</li>
       <li>They jump on and off furniture, sit on seats, go to bed at night, and walk to a nearby table to eat when you feed them. The game guesses what each piece is from its name; change it in the editor's Actions under “Habitlings use it as”.</li>
-      <li>Decorate has two views, picked at the top. <b>Furniture</b>: drag furniture to move it. To redraw something, open it from your Collection. <b>Building</b>: floors, walls, windows, doors, stairs and floor blocks; furniture fades out. Tap the wall or floor to redraw its texture, tap a block to change its size and pattern.</li><li>Use the turn button to rotate the piece you last moved, drop it on the bar at the bottom to put it back in your collection, and use + to add more. Doors snap to a wall and cut an opening. Floor blocks stack on each other or attach to a wall at height; add stairs so habitlings can climb up. The reset button puts back the starter house.</li>
+      <li>Decorate has two views, picked at the top. <b>Furniture</b>: drag furniture to move it. To redraw something, open it from your Collection. <b>Building</b>: floors, walls, windows, doors, stairs and floor blocks; furniture fades out. Tap the wall or floor to redraw its texture, tap a block to change its size and pattern.</li><li>Use the turn button to rotate the piece you last moved, drop it on the bar at the bottom to put it back in your collection, and use + to add more. Doors snap to a wall and cut an opening. Floor blocks stack on each other, join side by side, or attach to a wall at height; add stairs so habitlings can climb up, and drag stairs onto a wall to hang them at that height. The reset button puts back the starter house.</li>
     </ul></div></div>
   <div class="bb"><button class="x" data-act="close" aria-label="Close">✕</button></div>
 </div></div>
@@ -569,7 +569,6 @@ const VLIB={
   doorway:{n:'Open doorway',cat:'doors',wall:1,make:()=>vbuild(b=>{b(0,0,0,1,9,1);b(4,0,0,1,9,1);b(1,8,0,3,1,1)})},
   wallpiece:{n:'Wall piece',cat:'walls',make:()=>vbuild(b=>b(0,0,0,8,12,1,(X,Y,d)=>(d===4||d===5)&&(Y%8===0||(X+(Math.floor(Y/8)%2)*8)%16===0)?1:null))},
   stairs:{n:'Stairs',cat:'stairs',make:()=>vbuild(b=>{for(let k=0;k<6;k++)b(0,0,5-k,4,k+1,1,(X,Y,d)=>d===TOP&&Y===2?1:null)})},
-  platform:{n:'Platform',cat:'floor',make:()=>vbuild(b=>b(0,0,0,4,1,4,(X,Y,d)=>d===TOP&&((X>>2)+(Y>>2))%2?1:null))},
   counter:{n:'Kitchen counter',cat:'kitchen',make:()=>vbuild(b=>b(0,0,0,6,4,3,(X,Y,d)=>d===FRONT&&(Y===2||X===12||Y>5&&Y<7&&(X===9||X===14))?1:null))}};
 const VLC={};const vlib=k=>VLC[k]||(VLC[k]=encVox(VLIB[k].make()));
 function defTile(which,style){
@@ -631,7 +630,7 @@ function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if
 function toCollection(it,style){if(S.sets.some(t=>t.kind==='item'&&t.vox===it.vox))return;
   const t={id:uid(),name:it.name,kind:'item',style,cat:okCat(it.cat),wall:!!it.wall,flat:!!it.flat,vox:it.vox,use:it.use,upd:0};S.sets.push(t);persist('set',t)}
 function unstoreAll(){for(const s in STYLES){const d=S.decor[s];if(d&&d.stored&&d.stored.length){d.stored.forEach(it=>toCollection(it,s));d.stored=[];persist('decor',d)}}}
-const SEED_V=4;
+const SEED_V=5;
 function seedStarters(){
   const v=S.seedV|0;if(v>=SEED_V)return;const have=new Set(S.sets.map(t=>t.id)),add=t=>{if(!have.has(t.id))S.sets.push(t)};
   if(v<1){SP_L.forEach((n,r)=>add({id:'st_c'+r,name:n,kind:'critter',w:16,h:16,sprite:MAIN_LOOK.slice(),upd:1}));
@@ -640,6 +639,9 @@ function seedStarters(){
   /* v4: Blob is the only starter look. Cat, Bunny and Bear leave the collection (habitlings already wearing them keep their look). */
   if(v>=1&&v<4){for(const id of['st_c1','st_c2','st_c3']){const t=S.sets.find(x=>x.id===id);if(t){S.sets=S.sets.filter(x=>x!==t);persist('set',t,true)}}
     const b=S.sets.find(x=>x.id==='st_c0');if(b){b.sprite=MAIN_LOOK.slice();b.w=b.h=16;b.name='Blob';persist('set',b)}}
+  /* v5: the Platform piece is gone, from the collection and from every house */
+  if(v>=1&&v<5){const t=S.sets.find(x=>x.id==='st_v_platform');if(t){S.sets=S.sets.filter(x=>x!==t);persist('set',t,true)}
+    const isP=it=>it.name==='Platform'&&it.cat==='floor';for(const st in STYLES){const d=S.decor[st];if(!d)continue;const n=d.items.length+(d.stored||[]).length;d.items=d.items.filter(it=>!isP(it));if(d.stored)d.stored=d.stored.filter(it=>!isP(it));if(d.items.length+(d.stored||[]).length!==n){decorV++;persist('decor',d)}}}
   Object.keys(VLIB).forEach(k=>{const L=VLIB[k];add({id:'st_v_'+k,name:L.n,kind:'item',style:'mono16',cat:L.cat,wall:!!L.wall,flat:!!L.flat,vox:vlib(k),upd:1})});
   S.seedV=SEED_V;saveLocal()}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
@@ -1063,13 +1065,24 @@ hc.addEventListener('pointermove',e=>{const q=HP.get(e.pointerId);if(!q||!pd)ret
     if(pd.hit.type==='level')dragLevel(pd.hit.lv,e);
     else{const it=pd.hit.it;
       if(it.wall){const hs=rayAt(e.clientX,e.clientY).intersectObjects(R3.walls.filter((w,k)=>wallShown(k)),false);if(hs.length){const x=hs[0],k=x.object.userData.k;if(k!==it.wl){it.wl=k;pd.off[0]=0}it.u=alongOf(x.point,k)+pd.off[0];it.y=x.point.y+pd.off[1];settle(it);if(it.cat==='doors')decorV++}}
+      else if(it.cat==='stairs'&&stairWall(it,e)){}
       else{const s=surfaceAt(e.clientX,e.clientY,R3.items.get(it.id).mesh);if(s){it.x=s.p.x+pd.off[0];it.z=s.p.z+pd.off[1];it.y=s.o===R3.floor?0:Math.round(s.p.y);settle(it)}}}
     const z=$('#storeZone');z.classList.add('on');const zr=z.getBoundingClientRect();pd.store=e.clientX>=zr.left&&e.clientX<=zr.right&&e.clientY>=zr.top&&e.clientY<=zr.bottom;z.classList.toggle('hot',pd.store)}});
-/* a level block goes on the floor, on top of another block, or against a wall at the height you point at (a mezzanine) */
+/* a level block goes on the floor, on top of or beside another block, or against a wall at the height you point at (a mezzanine) */
+/* stairs dragged onto a wall hang against it at the height you point at, so flights can climb the wall to a mezzanine */
+function stairWall(it,e){const s=surfaceAt(e.clientX,e.clientY,R3.items.get(it.id).mesh),walls=R3.walls.filter((w,k)=>wallShown(k)),x=rayAt(e.clientX,e.clientY).intersectObjects(walls,false)[0];
+  if(!x||s&&s.p.distanceTo(rayAt(e.clientX,e.clientY).ray.origin)<x.distance)return false;
+  const k=x.object.userData.k,p=x.point,f=footOf(it);it.y=Math.round(p.y-f.h/2);
+  if(k===0){it.x=p.x;it.z=f.fd/2}else if(k===1){it.x=ROOM.W-f.fw/2;it.z=p.z}else if(k===2){it.x=p.x;it.z=ROOM.D-f.fd/2}else{it.x=f.fw/2;it.z=p.z}
+  pd.off=[0,0];settle(it);it.y=Math.max(0,it.y);return true}
 function dragLevel(l,e){const mine=R3.levels.get(l.id).mesh,objs=[R3.floor];for(const o of R3.levels.values())if(o.mesh!==mine)objs.push(o.mesh);R3.walls.forEach((w,k)=>{if(wallShown(k))objs.push(w)});
   const x=rayAt(e.clientX,e.clientY).intersectObjects(objs,false)[0];if(!x)return;const o=x.object,p=x.point;
   if(o===R3.floor){l.y=0;l.x=p.x+pd.off[0];l.z=p.z+pd.off[1]}
-  else if(o.userData.lv){const u=o.userData.lv;if(Math.abs(p.y-(u.y+1))>.05)return;l.y=u.y+1;l.x=p.x+pd.off[0];l.z=p.z+pd.off[1]}
+  else if(o.userData.lv){const u=o.userData.lv,e=.05,sx=Math.abs(p.x-(u.x+u.sw/2))<e?1:Math.abs(p.x-(u.x-u.sw/2))<e?-1:0,sz=Math.abs(p.z-(u.z+u.sd/2))<e?1:Math.abs(p.z-(u.z-u.sd/2))<e?-1:0;
+    if(Math.abs(p.y-(u.y+1))<e){l.y=u.y+1;l.x=p.x+pd.off[0];l.z=p.z+pd.off[1]}
+    /* pointing at a block's side puts this one right beside it at the same height */
+    else if(p.y>u.y+e&&(sx||sz)){l.y=u.y;if(sx){l.x=u.x+sx*(u.sw+l.sw)/2;l.z=p.z+pd.off[1]}else{l.z=u.z+sz*(u.sd+l.sd)/2;l.x=p.x+pd.off[0]}}
+    else return}
   else{const k=o.userData.k;l.y=Math.round(p.y-.5);if(k===0){l.x=p.x;l.z=l.sd/2}else if(k===1){l.x=ROOM.W-l.sw/2;l.z=p.z}else if(k===2){l.x=p.x;l.z=ROOM.D-l.sd/2}else{l.x=l.sw/2;l.z=p.z}pd.off=[0,0]}
   settleLv(l);decorV++}
 function hEnd(e){if(!HP.has(e.pointerId))return;HP.delete(e.pointerId);const p=pd;if(!p)return;
@@ -1103,7 +1116,7 @@ function renderBlock(){const l=blk;if(!l)return;const pats=blockPats();
   <span>Depth</span><div class="row"><button class="tb" data-act="blk" data-k="sd" data-d="-1" aria-label="Shallower">−</button><b>${l.sd}</b><button class="tb" data-act="blk" data-k="sd" data-d="1" aria-label="Deeper">+</button></div>
   <span>Height</span><div class="row"><button class="tb" data-act="blk" data-k="y" data-d="-1" aria-label="Lower">−</button><b>${l.y}</b><button class="tb" data-act="blk" data-k="y" data-d="1" aria-label="Higher">+</button></div></div>
   <h3>Pattern</h3><div class="sps">${pats.map(p=>`<button class="sp" data-act="blkPat" data-id="${esc(p.id)}" aria-pressed="${p.t.px===l.pat.px}"><canvas></canvas>${esc(p.name)}</button>`).join('')}</div>
-  <p class="meta">Sizes from 1 to 8 voxels. Drag a block onto another to stack it, or against a wall to make a mezzanine. Add stairs so habitlings can climb up.</p>`;
+  <p class="meta">Sizes from 1 to 8 voxels. Drag a block onto another to stack it, onto a block’s side to join it at the same height, or against a wall to make a mezzanine. Add stairs so habitlings can climb up; drag stairs onto a wall to hang them at that height.</p>`;
   $('#bBody').querySelectorAll('.sp canvas').forEach((c,i)=>{const t=pats[i].t;putPx(c,decF(t.px,t.w*t.h),t.w,t.h)})}
 function addLevel(pat){const l={id:uid(),x:ROOM.W/2,z:ROOM.D/2,y:0,sw:4,sd:4,pat:{...pat}};settleLv(l);(DEC().levels=DEC().levels||[]).push(l);sel={lv:l};decorChanged();renderBar();return l}
 
