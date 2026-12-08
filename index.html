@@ -306,7 +306,7 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
       <li>Each real day is one year of age. Habitlings sleep from 21:00 to 7:00.</li>
       <li>Drag the room to turn it, move two fingers to slide it and pinch to zoom (with a mouse: right-drag slides, the wheel zooms). To keep a view, use Position camera in Settings. Double-tap the floor or the top of any furniture and they all come running, jumping up if they can (Kids 3 voxels, Teens 4, Adults 6).</li>
       <li>They jump on and off furniture, sit on seats, go to bed at night, and walk to a nearby table to eat when you feed them. The game guesses what each piece is from its name; change it in the editor's Actions under “Habitlings use it as”.</li>
-      <li>Decorate has two views, picked at the top. <b>Furniture</b>: drag furniture to move it. To redraw something, open it from your Collection. <b>Building</b>: floors, walls, windows, doors, stairs and floor blocks; furniture fades out. Tap the floor or a wall to pick its pattern, tap a block to change its size and pattern. To remove a block or piece, drag it onto the bar at the bottom.</li><li>Use the turn button to rotate the piece you last moved, drop it on the bar at the bottom to put it back in your collection, and use + to add more. Doors snap to a wall and cut an opening. Floor blocks stack on each other, join side by side, or attach to a wall at height; add stairs so habitlings can climb up, and drag stairs onto a wall to hang them at that height. Add floor blocks from the Floor tab.</li><li>When you tap Done, you can save your changes or put the house back the way it was before you started decorating.</li>
+      <li>Decorate has two views, picked at the top. <b>Furniture</b>: drag furniture to move it. To redraw something, open it from your Collection. <b>Building</b>: floors, walls, windows, doors, stairs and floor blocks; furniture fades out. Tap the floor or a wall to pick its pattern. Floor blocks, walls and half walls come from + like any piece; tap one to change its size, height and pattern. To remove a block or piece, drag it onto the bar at the bottom.</li><li>Use the turn button to rotate the piece you last moved, drop it on the bar at the bottom to put it back in your collection, and use + to add more. Doors snap to a wall and cut an opening. Floor blocks stack on each other, join side by side, or attach to a wall at height; add stairs so habitlings can climb up, and drag stairs onto a wall to hang them at that height. Add floor blocks from the Floor tab and walls from the Walls tab.</li><li>Habitlings swim in bathtubs and ofuros: any piece whose role is Bath.</li><li>When you tap Done, you can save your changes or put the house back the way it was before you started decorating.</li>
     </ul></div></div>
   <div class="bb"><button class="x" data-act="close" aria-label="Close">✕</button></div>
 </div></div>
@@ -576,8 +576,20 @@ const VLIB={
   window_s:{n:'Small window',cat:'windows',wall:1,make:()=>vbuild(b=>b(0,0,0,4,4,1,(X,Y,d)=>d===FRONT&&X>1&&X<14&&Y>1&&Y<14&&X!==8&&Y!==8?1:null))},
   door:{n:'Door',cat:'doors',wall:1,make:()=>vbuild(b=>{b(0,0,0,1,9,1);b(4,0,0,1,9,1);b(1,8,0,3,1,1);b(1,0,0,3,8,1,(X,Y,d)=>(X===2||X===9||Y===2||Y===15||Y===16||Y===29)&&d!==2&&d!==3?1:(X===9&&Y===17)?1:null)})},
   doorway:{n:'Open doorway',cat:'doors',wall:1,make:()=>vbuild(b=>{b(0,0,0,1,9,1);b(4,0,0,1,9,1);b(1,8,0,3,1,1)})},
-  wallpiece:{n:'Wall piece',cat:'walls',make:()=>vbuild(b=>b(0,0,0,8,12,1,(X,Y,d)=>(d===4||d===5)&&(Y%8===0||(X+(Math.floor(Y/8)%2)*8)%16===0)?1:null))},
   stairs:{n:'Stairs',cat:'stairs',make:()=>vbuild(b=>{for(let k=0;k<6;k++)b(0,0,5-k,4,k+1,1,(X,Y,d)=>d===TOP&&Y===2?1:null)})},
+  fence:{n:'Fence',cat:'walls',make:()=>vbuild(b=>{for(const x of[0,4,7])b(x,0,0,1,5,1,(X,Y,d)=>d===TOP?1:null);b(0,1,0,8,1,1);b(0,3,0,8,1,1)})},
+  shower:{n:'Shower',cat:'bathroom',make:()=>vbuild(b=>{b(0,0,0,4,1,4,(X,Y,d)=>d===TOP&&(X-8)**2+(Y-8)**2<3?1:null);b(0,1,0,4,11,1,(X,Y,d)=>d===FRONT&&(X%4===0||Y%4===0)?1:null);b(3,1,1,1,9,1);b(1,9,1,2,1,2,(X,Y,d)=>d===1&&(X+Y)%2===0?1:null)})},
+  towelrail:{n:'Towel rail',cat:'bathroom',wall:1,make:()=>vbuild(b=>b(0,0,0,4,4,1,(X,Y,d)=>d===FRONT&&(Y===3||Y>5&&Y<13&&X>2&&X<13&&(X%4===0||Y===12))?1:null))},
+  bathmat:{n:'Bath mat',cat:'bathroom',flat:1,make:()=>vbuild(b=>b(0,0,0,5,1,3,(X,Y,d)=>d===TOP&&X>1&&X<18&&Y>1&&Y<10&&Y%3===0?1:null))},
+  basket:{n:'Laundry basket',cat:'bathroom',make:()=>vbuild(b=>b(0,0,0,3,3,3,(X,Y,d)=>d===TOP?(X>1&&X<10&&Y>1&&Y<10?1:null):(X+Y)%3===0?1:null))},
+  bathcab:{n:'Bathroom cabinet',cat:'bathroom',make:()=>vbuild(b=>{b(0,0,0,4,4,3,(X,Y,d)=>d===FRONT&&(X===8||Y===2||(Y===9&&(X===6||X===10)))?1:null);b(1,4,1,2,1,1,(X,Y,d)=>d===TOP&&X>2&&X<6?1:null)})},
+  ofuro:{n:'Ofuro',cat:'bathroom',use:{role:'bath'},make:()=>vbuild(b=>b(0,0,0,5,4,5,(X,Y,d)=>d===TOP?(X<3||Y<3||X>16||Y>16?2:(X*2+Y)%9===0?1:null):(X%4===0||Y===3||Y===12)?1:null))},
+  dining:{n:'Dining table',cat:'kitchen',make:()=>vbuild(b=>{for(const[x,z]of[[0,0],[7,0],[0,4],[7,4]])b(x,0,z,1,3,1);b(0,3,0,8,1,5,(X,Y,d)=>d===TOP&&X>3&&X<28&&Y>3&&Y<16&&(X===4||X===27||Y===4||Y===15)?1:null)})},
+  kchair:{n:'Kitchen chair',cat:'kitchen',make:()=>vbuild(b=>{for(const[x,z]of[[0,0],[2,0],[0,2],[2,2]])b(x,0,z,1,2,1);b(0,2,0,3,1,3);b(0,3,0,3,4,1,(X,Y,d)=>d===FRONT&&X%4===2&&Y<13?1:null)})},
+  upper:{n:'Upper cabinet',cat:'kitchen',wall:1,make:()=>vbuild(b=>b(0,0,0,6,3,1,(X,Y,d)=>d===FRONT&&(X===12||Y===2&&(X===9||X===14))?1:null))},
+  microwave:{n:'Microwave',cat:'kitchen',make:()=>vbuild(b=>b(0,0,0,3,2,2,(X,Y,d)=>d===FRONT&&(X>1&&X<8&&Y>1&&Y<6?((X+Y)%4===0?2:1):X===9&&Y%2===0)?1:null))},
+  bin:{n:'Trash bin',cat:'kitchen',make:()=>vbuild(b=>{b(0,0,0,2,3,2,(X,Y,d)=>d!==TOP&&d!==3&&X%3===1&&Y>1?1:null);b(0,3,0,2,1,2,(X,Y,d)=>d===TOP&&Y===3&&X>1&&X<6?1:null)})},
+  pot:{n:'Plant pot',cat:'kitchen',make:()=>vbuild(b=>{b(0,0,0,2,1,2,(X,Y,d)=>d!==TOP&&Y===1?1:null);b(0,1,0,2,2,2,(X,Y)=>(X*3+Y*5)%7===0?1:null)})},
   counter:{n:'Kitchen counter',cat:'kitchen',make:()=>vbuild(b=>b(0,0,0,6,4,3,(X,Y,d)=>d===FRONT&&(Y===2||X===12||Y>5&&Y<7&&(X===9||X===14))?1:null))}};
 const VLC={};const vlib=k=>VLC[k]||(VLC[k]=encVox(VLIB[k].make()));
 function defTile(which,style){
@@ -593,10 +605,10 @@ function defaultDecor(style){
   const tile=w=>{const t=defTile(w,style);return{w:t.w,h:t.h,px:encF(t.px)}};
   return{id:style,ver:3,wall:tile('wall'),floor:tile('floor'),items:[vItem('rug',{x:12,z:12.5}),vItem('window',{wl:0,u:7.5,y:6}),vItem('window',{wl:0,u:16.5,y:6}),vItem('picture',{wl:3,u:8,y:8}),vItem('picture',{wl:1,u:15,y:8}),vItem('door',{wl:3,u:17.5,y:0}),
     vItem('sofa',{x:12.5,z:4}),vItem('plant',{x:3.5,z:3.5}),vItem('lamp',{x:20.5,z:2.5}),vItem('tv',{x:12,z:21,rot:2}),vItem('shelf',{x:22,z:13,rot:3}),vItem('chair',{x:4.5,z:11.5,rot:1})],levels:[],upd:0}}
-/* floor levels: flat blocks 1 voxel thick, w×d voxels, wearing a floor texture; stacked or fixed to a wall as a mezzanine */
+/* blocks wear a pattern: floor blocks (1 voxel thick by default) and walls / partitions (k:'wall', standing up); stacked, joined or fixed to a wall as a mezzanine */
 function sanLevel(l,style){if(!l||typeof l!=='object')return null;const sw=clamp(l.sw|0||4,1,ROOM.W),sd=clamp(l.sd|0||4,1,ROOM.D),p=l.pat;
   const pat=p&&okWH(p.w|0,p.h|0,style)&&decF(p.px,(p.w|0)*(p.h|0))?{w:p.w|0,h:p.h|0,px:p.px}:null;if(!pat)return null;
-  return{id:String(l.id||uid()),x:clamp(+l.x||0,sw/2,ROOM.W-sw/2),z:clamp(+l.z||0,sd/2,ROOM.D-sd/2),y:clamp(Math.round(+l.y||0),0,ROOM.H-1),sw,sd,pat}}
+  const sh=clamp(l.sh|0||1,1,ROOM.H),o={id:String(l.id||uid()),x:clamp(+l.x||0,sw/2,ROOM.W-sw/2),z:clamp(+l.z||0,sd/2,ROOM.D-sd/2),y:clamp(Math.round(+l.y||0),0,ROOM.H-sh),sw,sd,sh,pat};if(l.k==='wall')o.k='wall';return o}
 function sanItem(it){if(!it||typeof it!=='object'||!decVox(it.vox))return null;const cat=it.name==='Window'&&it.cat==='livingroom'?'windows':okCat(it.cat);
   return{id:String(it.id||uid()),name:String(it.name||'Furniture').slice(0,30),cat,wall:WALLCAT(cat)||!!it.wall,flat:!!it.flat,vox:it.vox,use:sanUse(it.use),x:clamp(+it.x||0,0,ROOM.W),z:clamp(+it.z||0,0,ROOM.D),y:clamp(Math.round(+it.y||0),0,ROOM.H),u:clamp(+it.u||0,0,Math.max(ROOM.W,ROOM.D)),rot:(it.rot|0)&3,wl:(it.wl|0)&3}}
 
@@ -639,7 +651,7 @@ function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if
 function toCollection(it,style){if(S.sets.some(t=>t.kind==='item'&&t.vox===it.vox))return;
   const t={id:uid(),name:it.name,kind:'item',style,cat:okCat(it.cat),wall:!!it.wall,flat:!!it.flat,vox:it.vox,use:it.use,upd:0};S.sets.push(t);persist('set',t)}
 function unstoreAll(){for(const s in STYLES){const d=S.decor[s];if(d&&d.stored&&d.stored.length){d.stored.forEach(it=>toCollection(it,s));d.stored=[];persist('decor',d)}}}
-const SEED_V=5;
+const SEED_V=6;
 function seedStarters(){
   const v=S.seedV|0;if(v>=SEED_V)return;const have=new Set(S.sets.map(t=>t.id)),add=t=>{if(!have.has(t.id))S.sets.push(t)};
   if(v<1){SP_L.forEach((n,r)=>add({id:'st_c'+r,name:n,kind:'critter',w:16,h:16,sprite:MAIN_LOOK.slice(),upd:1}));
@@ -651,7 +663,13 @@ function seedStarters(){
   /* v5: the Platform piece is gone, from the collection and from every house */
   if(v>=1&&v<5){const t=S.sets.find(x=>x.id==='st_v_platform');if(t){S.sets=S.sets.filter(x=>x!==t);persist('set',t,true)}
     const isP=it=>it.name==='Platform'&&it.cat==='floor';for(const st in STYLES){const d=S.decor[st];if(!d)continue;const n=d.items.length+(d.stored||[]).length;d.items=d.items.filter(it=>!isP(it));if(d.stored)d.stored=d.stored.filter(it=>!isP(it));if(d.items.length+(d.stored||[]).length!==n){decorV++;persist('decor',d)}}}
-  Object.keys(VLIB).forEach(k=>{const L=VLIB[k];add({id:'st_v_'+k,name:L.n,kind:'item',style:'mono16',cat:L.cat,wall:!!L.wall,flat:!!L.flat,vox:vlib(k),upd:1})});
+  /* v6: the voxel Wall piece becomes a pattern wall you can resize and repaint */
+  if(v>=1&&v<6){const t=S.sets.find(x=>x.id==='st_v_wallpiece');if(t){S.sets=S.sets.filter(x=>x!==t);persist('set',t,true)}
+    for(const st in STYLES){const d=S.decor[st];if(!d)continue;let ch=0;d.levels=d.levels||[];
+      d.items=d.items.filter(it=>{if(!(it.name==='Wall piece'&&it.cat==='walls'))return true;const b=boxOf(it);ch=1;if(b){const r=it.rot&1,l={id:uid(),k:'wall',x:it.x,z:it.z,y:it.y||0,sw:r?b.sz:b.sx,sd:r?b.sx:b.sz,sh:Math.min(ROOM.H,b.sy),pat:{...d.wall}};settleLv(l);d.levels.push(l)}return false});
+      if(d.stored){const n=d.stored.length;d.stored=d.stored.filter(it=>!(it.name==='Wall piece'&&it.cat==='walls'));if(n!==d.stored.length)ch=1}
+      if(ch)persist('decor',d)}}
+  Object.keys(VLIB).forEach(k=>{const L=VLIB[k];add({id:'st_v_'+k,name:L.n,kind:'item',style:'mono16',cat:L.cat,wall:!!L.wall,flat:!!L.flat,vox:vlib(k),...(L.use?{use:L.use}:{}),upd:1})});
   S.seedV=SEED_V;saveLocal()}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function savePrefsLocal(){try{localStorage.setItem('habitlings.prefs',JSON.stringify({style:STYLE,upd:prefUpd,...CONF}))}catch(e){}}
@@ -847,7 +865,8 @@ const VBC=new Map();function boxOf(it){let b=VBC.get(it.vox);if(b===undefined){c
 function footOf(it){const b=boxOf(it)||{sx:1,sy:1,sz:1},r=rotOf(it)&1;return{fw:r?b.sz:b.sx,fd:r?b.sx:b.sz,h:b.sy,b}}
 const snapC=(v,size,max)=>clamp(Math.round(v-size/2)+size/2,size/2,Math.max(size/2,max-size/2));
 function settle(it){const f=footOf(it);if(it.wall){it.u=snapC(it.u,f.b.sx,wallLen(it.wl));it.y=clamp(Math.round(it.y),0,Math.max(0,ROOM.H-f.h))}else{it.x=snapC(it.x,f.fw,ROOM.W);it.z=snapC(it.z,f.fd,ROOM.D);it.y=clamp(Math.round(it.y||0),0,ROOM.H-1)}}
-function settleLv(l){l.x=snapC(l.x,l.sw,ROOM.W);l.z=snapC(l.z,l.sd,ROOM.D);l.y=clamp(Math.round(l.y),0,ROOM.H-1)}
+const shOf=l=>l.sh||1;
+function settleLv(l){l.x=snapC(l.x,l.sw,ROOM.W);l.z=snapC(l.z,l.sd,ROOM.D);l.y=clamp(Math.round(l.y),0,ROOM.H-shOf(l))}
 function wallPoint(k,u,y){return k===0?[u,y,.02]:k===1?[ROOM.W-.02,y,u]:k===2?[u,y,ROOM.D-.02]:[.02,y,u]}
 /* walls: the four sides of the room, with real openings where doors hang */
 function doorHoles(k){const out=[];for(const it of DEC().items){if(!it.wall||it.wl!==k||it.cat!=='doors')continue;const b=boxOf(it);if(!b)continue;
@@ -871,16 +890,16 @@ function itemObj(it){const T=THREE;let o=R3.items.get(it.id);if(o&&o.vox!==it.vo
   o.g.rotation.y=rotOf(it)*Math.PI/2;
   if(it.wall)o.g.position.set(...wallPoint(it.wl,it.u,it.y));else o.g.position.set(it.x,(it.flat&&b?FLAT_TOP-b.sy:0)+(it.y||0),it.z);
   return o}
-function levelObj(l){const T=THREE;let o=R3.levels.get(l.id);const key=l.sw+'x'+l.sd+'|'+l.pat.px;
+function levelObj(l){const T=THREE;let o=R3.levels.get(l.id);const key=l.sw+'x'+l.sd+'x'+shOf(l)+'|'+l.pat.px;
   if(o&&o.key!==key){R3.sc.remove(o.mesh);o.mesh.geometry.dispose();o.mesh.material.dispose();o=null}
-  if(!o){const mat=new T.MeshBasicMaterial({map:patTex(l.pat),vertexColors:true,side:T.DoubleSide});mat.userData.base=1;tintMat(mat);const mesh=new T.Mesh(boxGeo(l.sw,1,l.sd),mat);R3.sc.add(mesh);o={mesh,key,ghost:false};R3.levels.set(l.id,o)}
+  if(!o){const mat=new T.MeshBasicMaterial({map:patTex(l.pat),vertexColors:true,side:T.DoubleSide});mat.userData.base=1;tintMat(mat);const mesh=new T.Mesh(boxGeo(l.sw,shOf(l),l.sd),mat);R3.sc.add(mesh);o={mesh,key,ghost:false};R3.levels.set(l.id,o)}
   o.mesh.userData.lv=l;o.mesh.position.set(l.x-l.sw/2,l.y,l.z-l.sd/2);return o}
 function setGhost(o,mesh,on){if(o.ghost===on||!mesh)return;o.ghost=on;const m=mesh.material;if(m.userData.at==null)m.userData.at=m.alphaTest;m.transparent=on;m.opacity=on?.2:1;m.alphaTest=on?.01:m.userData.at;m.depthWrite=!on;m.needsUpdate=true}
 
 /* ---------- what furniture is for. A piece's role is guessed from its name unless you set it in the editor (use.role);
    habitlings can jump on top of any piece unless you turn that off (use.climb). ---------- */
-const ROLES=['seat','bed','table','none'],ROLE_L={seat:'Seat',bed:'Bed',table:'Table',none:'Nothing special'};
-const ROLE_RX=[['table',/(nightstand|bedside|night stand|desk|counter|table|dresser|workbench)/i],['bed',/(\bbed|cot\b|mattress|futon|hammock|crib)/i],['seat',/(sofa|couch|chair|bench|stool|ottoman|pouf|seat|settee|loveseat)/i]];
+const ROLES=['seat','bed','table','bath','none'],ROLE_L={seat:'Seat',bed:'Bed',table:'Table',bath:'Bath (habitlings swim in it)',none:'Nothing special'};
+const ROLE_RX=[['bath',/(bathtub|\btub\b|ofuro|jacuzzi|hot ?tub|\bpool\b|\bbath$)/i],['table',/(nightstand|bedside|night stand|desk|counter|table|dresser|workbench)/i],['bed',/(\bbed|cot\b|mattress|futon|hammock|crib)/i],['seat',/(sofa|couch|chair|bench|stool|ottoman|pouf|seat|settee|loveseat)/i]];
 const guessRole=name=>{for(const[r,rx]of ROLE_RX)if(rx.test(name||''))return r;return'none'};
 const sanUse=u=>{if(!u||typeof u!=='object')return undefined;const o={};if(ROLES.includes(u.role))o.role=u.role;if(typeof u.climb==='boolean')o.climb=u.climb;return Object.keys(o).length?o:undefined};
 const roleOf=it=>it.use&&it.use.role||guessRole(it.name),climbOf=it=>!(it.use&&it.use.climb===false);
@@ -892,7 +911,7 @@ const NW=ROOM.W,NH=ROOM.H,ND=ROOM.D,gi=(x,y,z)=>x+NW*(z+ND*y),JUMP=[0,3,4,6],MAX
 let NAV=null,navV=-1;
 function nav(){if(NAV&&navV===decorV)return NAV;navV=decorV;const d=DEC(),n=NW*NH*ND,g=new Uint8Array(n),own=new Int16Array(n).fill(-1);
   const set=(x,y,z,t,k)=>{if(x>=0&&y>=0&&z>=0&&x<NW&&y<NH&&z<ND){const i=gi(x,y,z);if(t>g[i])g[i]=t;if(k>=0)own[i]=k}};
-  for(const l of d.levels||[])for(let x=Math.round(l.x-l.sw/2);x<Math.round(l.x+l.sw/2);x++)for(let z=Math.round(l.z-l.sd/2);z<Math.round(l.z+l.sd/2);z++)set(x,l.y,z,1,-1);
+  for(const l of d.levels||[])for(let x=Math.round(l.x-l.sw/2);x<Math.round(l.x+l.sw/2);x++)for(let z=Math.round(l.z-l.sd/2);z<Math.round(l.z+l.sd/2);z++)for(let k=0,t=shOf(l);k<t;k++)set(x,l.y+k,z,k===t-1?1:2,-1);
   d.items.forEach((it,k)=>{if(it.wall||it.flat)return;const m=decVox(it.vox),b=boxOf(it);if(!m||!b)return;const t=SURF(it.cat)||(!isBuild(it.cat)&&climbOf(it))?1:2,r=rotOf(it),c=Math.round(Math.cos(r*Math.PI/2)),s=Math.round(Math.sin(r*Math.PI/2));
     for(let z=b.z0;z<=b.z1;z++)for(let y=b.y0;y<=b.y1;y++)for(let x=b.x0;x<=b.x1;x++){if(!m.occ[vi(x,y,z)])continue;const lx=x-(b.x0+b.sx/2)+.5,lz=z-(b.z0+b.sz/2)+.5;
       set(Math.floor(it.x+lx*c+lz*s),y-b.y0+(it.y||0),Math.floor(it.z-lx*s+lz*c),t,isBuild(it.cat)?-1:k)}});
@@ -900,11 +919,11 @@ function nav(){if(NAV&&navV===decorV)return NAV;navV=decorV;const d=DEC(),n=NW*N
   for(let y=0;y<NH;y++)for(let z=0;z<ND;z++)for(let x=0;x<NW;x++){if(g[gi(x,y,z)])continue;if(y>0&&g[gi(x,y-1,z)]!==1)continue;if((y+1<NH&&g[gi(x,y+1,z)])||(y+2<NH&&g[gi(x,y+2,z)]))continue;
     if(x===0||z===0||x===NW-1||z===ND-1)continue;ok[gi(x,y,z)]=1}
   /* spots for each role: on top of seats and beds, and on the floor or a level right beside a table */
-  const spots={seat:[],bed:[],table:new Map()},roles=d.items.map(it=>it.wall||it.flat||isBuild(it.cat)?'none':roleOf(it));
+  const spots={seat:[],bed:[],bath:[],table:new Map()},roles=d.items.map(it=>it.wall||it.flat||isBuild(it.cat)?'none':roleOf(it));
   for(let i=0;i<n;i++){if(!ok[i])continue;const y=Math.floor(i/(NW*ND)),r=i%(NW*ND),z=Math.floor(r/NW),x=r%NW;
-    const below=y>0?own[gi(x,y-1,z)]:-1;if(below>=0){const ro=roles[below];if(ro==='seat'||ro==='bed')spots[ro].push(i);continue}
+    const below=y>0?own[gi(x,y-1,z)]:-1;if(below>=0){const ro=roles[below];if(ro==='seat'||ro==='bed'||ro==='bath')spots[ro].push(i);continue}
     for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1]]){const X=x+dx,Z=z+dz;if(X<0||Z<0||X>=NW||Z>=ND)continue;let k=-1;for(let yy=y;yy<=Math.min(NH-1,y+1)&&k<0;yy++){const o=own[gi(X,yy,Z)];if(o>=0&&roles[o]==='table')k=o}if(k>=0){spots.table.set(i,k);break}}}
-  for(const a of Object.values(A)){a.path=null;a.seg=null;if(a.st==='tosit'||a.st==='tobed'||a.st==='sit')a.st='idle';if(a.st==='toeat'){a.st='idle';a.eat=2.6}}
+  for(const a of Object.values(A)){a.path=null;a.seg=null;if(a.st==='tosit'||a.st==='tobed'||a.st==='sit'||a.st==='tobath'||a.st==='swim')a.st='idle';if(a.st==='toeat'){a.st='idle';a.eat=2.6}}
   NAV={g,ok,own,spots};rehome();return NAV}
 /* a habitling whose footing was moved or removed lands on the nearest free spot: the floor, or something no taller than 4 voxels */
 function rehome(){for(const a of Object.values(A)){if(a.x<0)continue;const x=Math.floor(a.x/PXU),z=Math.floor(a.y/PXU),y=Math.round(a.h);if(okAt(x,y,z))continue;
@@ -957,12 +976,15 @@ function step(h,a,dt,night,now){
     if(a.st!=='bed'){const p=pathToSpot(a,h,N.spots.bed,false);if(p&&p.length){a.path=p;a.st='tobed'}else a.st='bed'}return}
   if(a.st==='bed'||a.st==='tobed'){a.st='idle';a.path=null;a.seg=null}
   a.t-=dt;
+  if(a.st==='tobath'){if(!a.path||follow(a,9*dt)||a.t<=0){const ok=!a.path;a.path=null;a.seg=null;if(ok){a.st='swim';a.t=8+Math.random()*8;sfx('drop')}else{a.st='idle';a.t=2}}return}
+  if(a.st==='swim'){if(a.t<=0){a.st='idle';a.t=1+Math.random()*2;a.joy=2}return}
   if(a.st==='walk'||a.st==='tosit'){if(!a.path||follow(a,9*dt)||a.t<=0){const sat=a.st==='tosit'&&!a.path;a.path=null;a.seg=null;if(sat){a.st='sit';a.t=6+Math.random()*10}else{a.st='idle';a.t=2+Math.random()*4}}}
   else if(a.st==='sit'){if(a.t<=0){a.st='idle';a.t=1+Math.random()*2}}
   else if(a.t<=0){const sad=moodOf(h,now)==='sad';
+    if(!sad&&N.spots.bath.length&&Math.random()<.15){const p=pathToSpot(a,h,N.spots.bath,false);if(p&&p.length){a.path=p;a.st='tobath';a.t=20;return}}
     if(!sad&&Math.random()<.25){const p=pathToSpot(a,h,N.spots.seat,false);if(p){a.path=p;a.st='tosit';a.t=20;if(!p.length){a.path=null}return}}
     if(Math.random()<(sad?.3:.65)&&wander(a,h)){a.st='walk';a.t=14}else a.t=2+Math.random()*3}}
-function animOf(h,a,night,now){if(h.stage===0)return'idle';if(a.seg&&a.seg.jump)return'happy';if(a.st==='run'||a.st==='toeat'||a.st==='tobed'||a.st==='tosit')return'walk';if(a.eat>0)return'eat';if(night)return'sleep';if(a.st==='walk')return'walk';if(a.joy>0)return'happy';return moodOf(h,now)}
+function animOf(h,a,night,now){if(h.stage===0)return'idle';if(a.seg&&a.seg.jump)return'happy';if(a.st==='run'||a.st==='toeat'||a.st==='tobed'||a.st==='tosit'||a.st==='tobath')return'walk';if(a.st==='swim')return'idle';if(a.eat>0)return'eat';if(night)return'sleep';if(a.st==='walk')return'walk';if(a.joy>0)return'happy';return moodOf(h,now)}
 /* feeding: if a table is close by, it walks over and eats beside it */
 function goEat(h,a){const N=nav(),p=pathToSpot(a,h,[...N.spots.table.keys()],true,40);
   if(!p){a.eat=2.6;a.st='idle';return}
@@ -1035,8 +1057,9 @@ function drawHouse(dt,night){if(!R3)return;const now=Date.now();hatchDue(now);
     if(o.mesh.material.map!==tex){o.mesh.material.map=tex;o.mesh.material.needsUpdate=true}
     {const m=o.mesh.material;if(m.transparent!==build){m.transparent=build;m.opacity=build?.2:1;m.alphaTest=build?.01:.5;m.depthWrite=!build;m.needsUpdate=true}}
     if(a.mx!=null){const s=a.mx*ca-a.my*sa;if(Math.abs(s)>.05)a.sdir=s<0?-1:1}
-    const sp=habFr(h),x=a.x/PXU,z=a.y/PXU;o.mesh.scale.set(sp.w/PXU*K*(a.sdir||1),sp.h/PXU*K,1);o.mesh.position.set(x,a.h,z);o.mesh.rotation.y=CAM.az;
-    const w=h.stage===0?7:Math.max(5,Math.round(sp.w*.6));o.sh.scale.setScalar(w/2/PXU*K);o.sh.position.set(x,a.h+FLAT_TOP+.03,z);o.sh.visible=!build;
+    const sp=habFr(h),x=a.x/PXU,z=a.y/PXU;o.mesh.scale.set(sp.w/PXU*K*(a.sdir||1),sp.h/PXU*K,1);/* swimming: half under the water line, bobbing gently */
+    const sink=a.st==='swim'?sp.h/PXU*K*.45+Math.sin(now/380+a.ph)*.12:0;o.mesh.position.set(x,a.h-sink,z);o.mesh.rotation.y=CAM.az;
+    const w=h.stage===0?7:Math.max(5,Math.round(sp.w*.6));o.sh.scale.setScalar(w/2/PXU*K);o.sh.position.set(x,a.h+FLAT_TOP+.03,z);o.sh.visible=!build&&a.st!=='swim';
     o.food.visible=a.eat>1.2;if(o.food.visible){o.food.scale.setScalar(K);o.food.position.set(x+ca*(a.sdir||1)*1.6*K,a.h+sp.h/PXU*.75*K,z-sa*(a.sdir||1)*1.6*K);o.food.rotation.y=CAM.az}}
   if(TAPM){TAPM.t-=dt;if(TAPM.t<=0){TAPM=null;R3.ring.visible=false}else{R3.ring.visible=true;R3.ring.position.set(TAPM.x/PXU,TAPM.h+.05,TAPM.y/PXU);R3.ring.scale.setScalar(((.7-TAPM.t)*14+2)/PXU);R3.ring.material.opacity=Math.min(1,TAPM.t*3)}}
   let so=null;if(EDIT&&sel){if(sel.it&&DEC().items.includes(sel.it)){const o=R3.items.get(sel.it.id);so=o&&o.mesh}else if(sel.lv&&(DEC().levels||[]).includes(sel.lv)){const o=R3.levels.get(sel.lv.id);so=o&&o.mesh}}
@@ -1049,7 +1072,7 @@ function renderBar(){
   $('#editBar').hidden=!EDIT;$('#modeSeg').hidden=!EDIT;$('#menuBtn').hidden=EDIT||CAMM;$('#camBar').hidden=!CAMM;$('#hint').hidden=!CAMM;if(CAMM)$('#hint').textContent=matchMedia('(hover:hover) and (pointer:fine)').matches?'Drag to turn. Scroll to zoom. Hold the scroll wheel (or right button) and drag to slide the view.':'Drag to turn. Pinch to zoom. Move two fingers to slide the view.';$('#hint').classList.toggle('top',CAMM);
   $('#rotBtn').hidden=!(EDIT&&sel&&((sel.it&&!sel.it.wall)||sel.lv));
   document.querySelectorAll('#modeSeg .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===HMODE));
-  $('#storeZone').lastChild.textContent=HMODE==='build'&&sel&&sel.lv?' Drop here to remove the block':' Drop here to put it back in your collection';
+  $('#storeZone').lastChild.textContent=HMODE==='build'&&sel&&sel.lv?' Drop here to remove it':' Drop here to put it back in your collection';
   $('#begin').hidden=EDIT||CAMM||S.habs.length>0}
 /* picking */
 function rayAt(cx,cy){const r=hc.getBoundingClientRect();R3.ray.setFromCamera({x:(cx-r.left)/r.width*2-1,y:-((cy-r.top)/r.height)*2+1},R3.cam);return R3.ray}
@@ -1104,11 +1127,11 @@ function dragLevel(l,e){const mine=R3.levels.get(l.id).mesh,objs=[R3.floor];for(
   const x=rayAt(e.clientX,e.clientY).intersectObjects(objs,false)[0];if(!x)return;const o=x.object,p=x.point;
   if(o===R3.floor){l.y=0;l.x=p.x+pd.off[0];l.z=p.z+pd.off[1]}
   else if(o.userData.lv){const u=o.userData.lv,e=.05,sx=Math.abs(p.x-(u.x+u.sw/2))<e?1:Math.abs(p.x-(u.x-u.sw/2))<e?-1:0,sz=Math.abs(p.z-(u.z+u.sd/2))<e?1:Math.abs(p.z-(u.z-u.sd/2))<e?-1:0;
-    if(Math.abs(p.y-(u.y+1))<e){l.y=u.y+1;l.x=p.x+pd.off[0];l.z=p.z+pd.off[1]}
+    if(Math.abs(p.y-(u.y+shOf(u)))<e){l.y=u.y+shOf(u);l.x=p.x+pd.off[0];l.z=p.z+pd.off[1]}
     /* pointing at a block's side puts this one right beside it at the same height */
     else if(p.y>u.y+e&&(sx||sz)){l.y=u.y;if(sx){l.x=u.x+sx*(u.sw+l.sw)/2;l.z=p.z+pd.off[1]}else{l.z=u.z+sz*(u.sd+l.sd)/2;l.x=p.x+pd.off[0]}}
     else return}
-  else{const k=o.userData.k;l.y=Math.round(p.y-.5);if(k===0){l.x=p.x;l.z=l.sd/2}else if(k===1){l.x=ROOM.W-l.sw/2;l.z=p.z}else if(k===2){l.x=p.x;l.z=ROOM.D-l.sd/2}else{l.x=l.sw/2;l.z=p.z}pd.off=[0,0]}
+  else{const k=o.userData.k;l.y=Math.max(0,Math.round(p.y-shOf(l)/2));if(k===0){l.x=p.x;l.z=l.sd/2}else if(k===1){l.x=ROOM.W-l.sw/2;l.z=p.z}else if(k===2){l.x=p.x;l.z=ROOM.D-l.sd/2}else{l.x=l.sw/2;l.z=p.z}pd.off=[0,0]}
   settleLv(l);decorV++}
 function hEnd(e){if(!HP.has(e.pointerId))return;HP.delete(e.pointerId);const p=pd;if(!p)return;
   if(p.mode==='pinch'){if(!HP.size)pd=null;return}
@@ -1141,22 +1164,23 @@ function renderTx(){const w=TXW,cur=DEC()[w].px,ts=S.sets.filter(t=>t.kind==='ti
   $('#txBody').innerHTML=ts.length?`<div class="sps">${ts.map(t=>`<button class="sp" data-act="txUse" data-id="${esc(t.id)}" aria-pressed="${t.sprite[0]===cur}"><canvas></canvas>${esc(t.name)}</button>`).join('')}</div>`:'<p class="meta">No patterns in your collection yet.</p>';
   $('#txBody').querySelectorAll('.sp canvas').forEach((c,i)=>putPx(c,decF(ts[i].sprite[0],ts[i].w*ts[i].h),ts[i].w,ts[i].h))}
 let blk=null;
-const blkSet=(l,k,v)=>{l[k]=k==='y'?clamp(v,0,ROOM.H-1):clamp(v,1,k==='sw'?ROOM.W:ROOM.D);settleLv(l);decorV++};
+const blkSet=(l,k,v)=>{l[k]=k==='y'?clamp(v,0,ROOM.H-shOf(l)):k==='sh'?clamp(v,1,ROOM.H):clamp(v,1,k==='sw'?ROOM.W:ROOM.D);settleLv(l);decorV++};
 /* slide a finger (or the mouse) sideways on a block number: one step every 14 px */
 {let sc=null;const bb=$('#bBody');
-  bb.addEventListener('pointerdown',e=>{const t=e.target.closest('.scrub');if(!t||!blk)return;e.preventDefault();t.setPointerCapture(e.pointerId);sc={t,k:t.dataset.k,x:e.clientX,v:blk[t.dataset.k]};t.classList.add('on')});
-  bb.addEventListener('pointermove',e=>{if(!sc||!blk)return;const v=sc.v+Math.round((e.clientX-sc.x)/14);if(v!==blk[sc.k]){blkSet(blk,sc.k,v);sc.t.textContent=blk[sc.k]}});
+  bb.addEventListener('pointerdown',e=>{const t=e.target.closest('.scrub');if(!t||!blk)return;e.preventDefault();t.setPointerCapture(e.pointerId);sc={t,k:t.dataset.k,x:e.clientX,v:t.dataset.k==='sh'?shOf(blk):blk[t.dataset.k]};t.classList.add('on')});
+  bb.addEventListener('pointermove',e=>{if(!sc||!blk)return;const v=sc.v+Math.round((e.clientX-sc.x)/14);if(v!==(sc.k==='sh'?shOf(blk):blk[sc.k])){blkSet(blk,sc.k,v);sc.t.textContent=blk[sc.k]}});
   const end=()=>{if(!sc)return;sc.t.classList.remove('on');sc=null;decorChanged();renderBlock()};bb.addEventListener('pointerup',end);bb.addEventListener('pointercancel',end)}
-function openBlock(l){blk=l;sel={lv:l};renderBlock();openOv('ovB');renderBar()}
-function blockPats(){const d=DEC(),list=[{id:'__floor',name:'House floor',t:d.floor}];for(const t of S.sets)if(t.kind==='tile'&&t.style===STYLE)list.push({id:t.id,name:t.name,t:{w:t.w,h:t.h,px:t.sprite[0]}});return list}
+function openBlock(l){blk=l;sel={lv:l};$('#bT').textContent=l.k==='wall'?'Wall':'Floor block';renderBlock();openOv('ovB');renderBar()}
+function blockPats(){const d=DEC(),list=[{id:'__floor',name:'House floor',t:d.floor},{id:'__wall',name:'House wall',t:d.wall}];for(const t of S.sets)if(t.kind==='tile'&&t.style===STYLE)list.push({id:t.id,name:t.name,t:{w:t.w,h:t.h,px:t.sprite[0]}});return list}
 function renderBlock(){const l=blk;if(!l)return;const pats=blockPats();
   $('#bBody').innerHTML=`<div class="kv"><span>Width</span><div class="row"><button class="tb" data-act="blk" data-k="sw" data-d="-1" aria-label="Narrower">−</button><b class="scrub" data-k="sw" title="Slide to change">${l.sw}</b><button class="tb" data-act="blk" data-k="sw" data-d="1" aria-label="Wider">+</button><button class="tb" data-act="blkFill" data-k="sw" aria-label="Fill the room’s width">Fill</button></div>
   <span>Depth</span><div class="row"><button class="tb" data-act="blk" data-k="sd" data-d="-1" aria-label="Shallower">−</button><b class="scrub" data-k="sd" title="Slide to change">${l.sd}</b><button class="tb" data-act="blk" data-k="sd" data-d="1" aria-label="Deeper">+</button><button class="tb" data-act="blkFill" data-k="sd" aria-label="Fill the room’s depth">Fill</button></div>
-  <span>Height</span><div class="row"><button class="tb" data-act="blk" data-k="y" data-d="-1" aria-label="Lower">−</button><b class="scrub" data-k="y" title="Slide to change">${l.y}</b><button class="tb" data-act="blk" data-k="y" data-d="1" aria-label="Higher">+</button></div></div>
+  <span>Height</span><div class="row"><button class="tb" data-act="blk" data-k="sh" data-d="-1" aria-label="Shorter">−</button><b class="scrub" data-k="sh" title="Slide to change">${shOf(l)}</b><button class="tb" data-act="blk" data-k="sh" data-d="1" aria-label="Taller">+</button></div>
+  <span>Raise</span><div class="row"><button class="tb" data-act="blk" data-k="y" data-d="-1" aria-label="Lower">−</button><b class="scrub" data-k="y" title="Slide to change">${l.y}</b><button class="tb" data-act="blk" data-k="y" data-d="1" aria-label="Higher">+</button></div></div>
   <h3>Pattern</h3><div class="sps">${pats.map(p=>`<button class="sp" data-act="blkPat" data-id="${esc(p.id)}" aria-pressed="${p.t.px===l.pat.px}"><canvas></canvas>${esc(p.name)}</button>`).join('')}</div>
 `;
   $('#bBody').querySelectorAll('.sp canvas').forEach((c,i)=>{const t=pats[i].t;putPx(c,decF(t.px,t.w*t.h),t.w,t.h)})}
-function addLevel(pat){const l={id:uid(),x:ROOM.W/2,z:ROOM.D/2,y:0,sw:4,sd:4,pat:{...pat}};settleLv(l);(DEC().levels=DEC().levels||[]).push(l);sel={lv:l};decorChanged();renderBar();return l}
+function addLevel(pat,o){const l={id:uid(),x:ROOM.W/2,z:ROOM.D/2,y:0,sw:4,sd:4,sh:1,pat:{...pat},...o};settleLv(l);(DEC().levels=DEC().levels||[]).push(l);sel={lv:l};decorChanged();renderBar();return l}
 
 /* ---------- style switching ---------- */
 function renderStyles(){
@@ -1308,13 +1332,11 @@ function renderAddFurn(){
   $('#fT').textContent=CAT_L[fCat];
   let h='';const cells=[];
   const cell=(u,w,hh,label,attrs)=>{cells.push([u,w,hh]);return`<button class="sp" ${attrs}><canvas></canvas>${esc(label)}</button>`};
-  const ts=S.sets.filter(t=>t.kind==='tile'&&t.style===STYLE);
   {
-    if(fCat==='floor'){const pats=blockPats();
-      h+=`<h3>Floor blocks</h3><div class="sps">${pats.map(p=>cell(decF(p.t.px,p.t.w*p.t.h),p.t.w,p.t.h,p.name,`data-act="addLv" data-id="${esc(p.id)}"`)).join('')}</div>`}
-    if(fCat==='floor'||fCat==='walls'){const w=fCat==='floor'?'floor':'wall';h+=`<h3>${w==='wall'?'Wall texture':'Floor texture'}</h3>`+(ts.length?`<div class="sps">${ts.map(t=>cell(decF(t.sprite[0],t.w*t.h),t.w,t.h,t.name,`data-act="useTileSet" data-w="${w}" data-id="${esc(t.id)}"`)).join('')}</div>`:'<p class="meta">No textures in your collection yet.</p>')+'<h3>Pieces</h3>'}
+    /* pattern blocks first: they start with the house's own floor or wall pattern; tap one in the house to change it */
+    const d=DEC(),pc=(t,label,attrs)=>cell(decF(t.px,t.w*t.h),t.w,t.h,label,attrs),blocks=fCat==='floor'?[pc(d.floor,'Floor block','data-act="addBlk" data-b="floor"')]:fCat==='walls'?[pc(d.wall,'Wall','data-act="addBlk" data-b="wall"'),pc(d.wall,'Half wall','data-act="addBlk" data-b="half"')]:[];
     const mine=S.sets.filter(t=>t.kind==='item'&&t.style===STYLE&&okCat(t.cat)===fCat);
-    h+=mine.length?`<div class="sps">${mine.map(t=>cell(t.vox,0,0,t.name,`data-act="addSet" data-id="${esc(t.id)}"`)).join('')}</div><p class="meta">${WALLCAT(fCat)?'It goes on a wall you can see. Drag it along the wall.':'New pieces appear in the middle of the room. Drag them where you like.'}</p>`
+    h+=blocks.length||mine.length?`<div class="sps">${blocks.join('')}${mine.map(t=>cell(t.vox,0,0,t.name,`data-act="addSet" data-id="${esc(t.id)}"`)).join('')}</div><p class="meta">${WALLCAT(fCat)?'It goes on a wall you can see. Drag it along the wall.':'New pieces appear in the middle of the room. Drag them where you like.'}</p>`
       :`<p class="meta">Nothing in ${CAT_L[fCat]} yet. Duplicate a piece in your Collection, edit it and pick this category.</p>`}
   $('#fBody').innerHTML=h;$('#fBody').querySelectorAll('.sp canvas').forEach((c,i)=>typeof cells[i][0]==='string'?drawThumb(c,thumbOf(cells[i][0])):putPx(c,...cells[i]))}
 /* ---------- editor ---------- */
@@ -1917,15 +1939,14 @@ const ACT={
   addFurn:()=>openAddFurn(),
   rotItem:()=>{if(sel&&sel.lv){const l=sel.lv;[l.sw,l.sd]=[l.sd,l.sw];settleLv(l);decorChanged();sfx('turn');return}const it=sel&&sel.it;if(!it||it.wall)return;it.rot=(it.rot+1)&3;settle(it);decorChanged();sfx('turn')},
   hMode:b=>{if(HMODE===b.dataset.m)return;HMODE=b.dataset.m;sel=null;renderBar();toast(HMODE==='build'?'Building: floors, walls, windows, doors, stairs and blocks.':'Furniture: move, add and redraw furniture.')},
-  addLv:b=>{const p=blockPats().find(x=>x.id===b.dataset.id);if(!p)return;addLevel(p.t);closeOv('ovF');sfx('drop');toast('Block added. Drag it into place, or tap it to change its size.')},
-  blk:b=>{const l=blk;if(!l)return;blkSet(l,b.dataset.k,l[b.dataset.k]+(+b.dataset.d));decorChanged();renderBlock()},
+  addBlk:b=>{const d=DEC(),k=b.dataset.b;if(k==='floor')addLevel(d.floor);else addLevel(d.wall,{k:'wall',sw:8,sd:1,sh:k==='half'?7:14});closeOv('ovF');sfx('drop');toast(k==='floor'?'Floor block added. Drag it into place, or tap it to change its size and pattern.':'Wall added. Drag it into place, or tap it to change its size and pattern.')},
+  blk:b=>{const l=blk;if(!l)return;const k=b.dataset.k;blkSet(l,k,(k==='sh'?shOf(l):l[k])+(+b.dataset.d));decorChanged();renderBlock()},
   txUse:b=>{const t=S.sets.find(x=>x.id===b.dataset.id);if(!t)return;DEC()[TXW]={w:t.w,h:t.h,px:t.sprite[0]};decorChanged();sfx('drop');renderTx()},
   blkFill:b=>{const l=blk;if(!l)return;const k=b.dataset.k;blkSet(l,k,k==='sw'?ROOM.W:ROOM.D);decorChanged();renderBlock()},
   blkPat:b=>{const l=blk;if(!l)return;const p=blockPats().find(x=>x.id===b.dataset.id);if(!p)return;l.pat={...p.t};decorChanged();renderBlock()},
   confOpen:()=>{renderConf();openOv('ovConf')},
   vView:b=>setView(b.dataset.v==='vox'?'vox':+b.dataset.v),
   fCat:b=>{fCat=b.dataset.c;renderAddFurn()},
-  useTileSet:b=>{const t=S.sets.find(x=>x.id===b.dataset.id);if(!t)return;const w=b.dataset.w;DEC()[w]={w:t.w,h:t.h,px:t.sprite[0]};decorChanged();closeOv('ovF');sfx('drop');toast(`${t.name} is now your ${w}.`)},
 
   addSet:b=>{const t=S.sets.find(x=>x.id===b.dataset.id);if(!t)return;const it=addItem(t.vox,t.name,t.flat,t.cat,t.wall,t.use);sel={it};renderBar();closeOv('ovF');toast(`${t.name} added. Drag it into place.`)},
   openEditor:()=>{closeOv('ovSet');ED.fr=null;ED.from='settings';go('editor')},
