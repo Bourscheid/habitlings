@@ -318,7 +318,7 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
       <li>Each real day is one year of age. Habitlings sleep from 21:00 to 7:00.</li>
       <li>Drag the room to turn it, move two fingers to slide it and pinch to zoom (with a mouse: right-drag slides, the wheel zooms). To keep a view, use Position camera in Settings. Double-tap the floor or the top of any furniture and they all come running, jumping up if they can (Kids 3 voxels, Teens 4, Adults 6).</li>
       <li>They jump on and off furniture, sit on seats, go to bed at night, and walk to a nearby table to eat when you feed them. The game guesses what each piece is from its name; change it in the editor's Actions under “Habitlings use it as”.</li>
-      <li>Decorate has two views, picked at the top. <b>Furniture</b>: drag furniture to move it. To redraw something, open it from your Collection. <b>Building</b>: floors, walls, windows, doors, stairs and floor blocks; furniture fades out. Tap the floor or a wall to pick its pattern. Floor blocks, walls and half walls come from + like any piece; tap one to change its size, height and pattern. To remove a block or piece, drag it onto the bar at the bottom.</li><li>Use the turn button to rotate the piece you last moved, drop it on the bar at the bottom to put it back in your collection, and use + to add more. Doors snap to a wall and cut an opening. Floor blocks stack on each other, join side by side, or attach to a wall at height; add stairs so habitlings can climb up, and drag stairs onto a wall to hang them at that height. Add floor blocks from the Floor tab and walls from the Walls tab.</li><li>Habitlings swim in bathtubs and ofuros: any piece whose role is Bath.</li><li>When you tap Done, you can save your changes or put the house back the way it was before you started decorating.</li>
+      <li>Decorate has two views, picked at the top. <b>Furniture</b>: drag furniture to move it. To redraw something, open it from your Collection. <b>Building</b>: floors, walls, windows, doors, stairs and floor blocks; furniture fades out. Tap the floor or a wall to pick its pattern. Floor blocks, walls and half walls come from + like any piece; tap one to change its size, height and pattern. To remove a block or piece, drag it onto the bar at the bottom.</li><li>Use the turn button to rotate the piece you last moved, drop it on the bar at the bottom to put it back in your collection, and use + to add more. Doors, windows, pictures and other wall objects hang on room walls, on the sides of blocks and partition walls, and on the sides of stairs; doors cut a real opening in room walls and partition walls. Floor blocks stack on each other, join side by side, or attach to a wall at height; add stairs so habitlings can climb up, and drag stairs onto a wall to hang them at that height. Add floor blocks from the Floor tab and walls from the Walls tab.</li><li>Habitlings swim in bathtubs and ofuros: any piece whose role is Bath.</li><li>When you tap Done, you can save your changes or put the house back the way it was before you started decorating.</li>
     </ul></div></div>
   <div class="bb"><button class="x" data-act="close" aria-label="Close">✕</button></div>
 </div></div>
@@ -623,7 +623,7 @@ function sanLevel(l,style){if(!l||typeof l!=='object')return null;const sw=clamp
   const pat=p&&okWH(p.w|0,p.h|0,style)&&decF(p.px,(p.w|0)*(p.h|0))?{w:p.w|0,h:p.h|0,px:p.px}:null;if(!pat)return null;
   const sh=clamp(l.sh|0||1,1,ROOM.H),o={id:String(l.id||uid()),x:clamp(+l.x||0,sw/2,ROOM.W-sw/2),z:clamp(+l.z||0,sd/2,ROOM.D-sd/2),y:clamp(Math.round(+l.y||0),0,ROOM.H-sh),sw,sd,sh,pat};if(l.k==='wall')o.k='wall';return o}
 function sanItem(it){if(!it||typeof it!=='object'||!decVox(it.vox))return null;const cat=it.name==='Window'&&it.cat==='livingroom'?'windows':okCat(it.cat);
-  return{id:String(it.id||uid()),name:String(it.name||'Furniture').slice(0,30),cat,wall:WALLCAT(cat)||!!it.wall,flat:!!it.flat,vox:it.vox,use:sanUse(it.use),x:clamp(+it.x||0,0,ROOM.W),z:clamp(+it.z||0,0,ROOM.D),y:clamp(Math.round(+it.y||0),0,ROOM.H),u:clamp(+it.u||0,0,Math.max(ROOM.W,ROOM.D)),rot:(it.rot|0)&3,wl:(it.wl|0)&3}}
+  return{id:String(it.id||uid()),name:String(it.name||'Furniture').slice(0,30),cat,wall:WALLCAT(cat)||!!it.wall,flat:!!it.flat,vox:it.vox,use:sanUse(it.use),x:clamp(+it.x||0,0,ROOM.W),z:clamp(+it.z||0,0,ROOM.D),y:clamp(Math.round(+it.y||0),0,ROOM.H),u:clamp(+it.u||0,0,Math.max(ROOM.W,ROOM.D)),rot:(it.rot|0)&3,wl:(it.wl|0)&3,...(it.mt&&typeof it.mt==='object'?{mt:{x:clamp(+it.mt.x||0,0,ROOM.W),z:clamp(+it.mt.z||0,0,ROOM.D),r:(it.mt.r|0)&3,...(it.mt.lv?{lv:String(it.mt.lv)}:{}),...(it.mt.on?{on:String(it.mt.on)}:{})}}:{})}}
 
 /* ---------- drawing helpers ---------- */
 function putPx(cv,u,w,h){if(w==null){w=h=Math.round(Math.sqrt(u.length))}if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}const x=cv.getContext('2d'),im=x.createImageData(w,h);for(let i=0;i<u.length;i++){const c=RGB[u[i]];if(c){im.data[i*4]=c[0];im.data[i*4+1]=c[1];im.data[i*4+2]=c[2];im.data[i*4+3]=255}}x.putImageData(im,0,0)}
@@ -876,17 +876,27 @@ function boxGeo(sw,h,sd){const T=THREE,pos=[],uv=[],col=[];
   q([0,0,sd],[1,0,0],[0,1,0],sw,h,.7);q([0,0,0],[1,0,0],[0,1,0],sw,h,.7);
   q([0,0,0],[0,0,1],[0,1,0],sd,h,.55);q([sw,0,0],[0,0,1],[0,1,0],sd,h,.55);
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.computeBoundingSphere();return g}
+/* a block with door openings: cut into boxes around each opening (u,v of the pattern stay continuous across the pieces) */
+function holeGeo(l,holes){const T=THREE,sh=shOf(l),A=holes[0].A,L=A==='x'?l.sw:l.sd,o0=A==='x'?l.x-l.sw/2:l.z-l.sd/2,cuts=[],pos=[],uv=[],col=[];
+  for(const h of holes)if(h.A===A)cuts.push([clamp(Math.round(h.h0-o0),0,L),clamp(Math.round(h.h1-o0),0,L),clamp(Math.round(h.y0-l.y),0,sh),clamp(Math.round(h.y1-l.y),0,sh)]);cuts.sort((a,b)=>a[0]-b[0]);
+  const boxes=[];let a=0;for(const[c0,c1,y0,y1]of cuts){if(c0>a)boxes.push([a,c1>a?c0:a,0,sh]);const s0=Math.max(a,c0);if(c1>s0){if(y0>0)boxes.push([s0,c1,0,y0]);if(y1<sh)boxes.push([s0,c1,y1,sh])}a=Math.max(a,c1)}if(a<L)boxes.push([a,L,0,sh]);
+  const q=(o,ax,bx,la,lb,sk)=>{const P=(s,t)=>[o[0]+ax[0]*s*la+bx[0]*t*lb,o[1]+ax[1]*s*la+bx[1]*t*lb,o[2]+ax[2]*s*la+bx[2]*t*lb],ou=o[0]*ax[0]+o[1]*ax[1]+o[2]*ax[2],ov=o[0]*bx[0]+o[1]*bx[1]+o[2]*bx[2];
+    for(const[s,t]of[[0,0],[1,0],[0,1],[1,0],[1,1],[0,1]]){pos.push(...P(s,t));uv.push(ou+s*la,ov+t*lb);col.push(sk,sk,sk)}};
+  for(const[a0,a1,y0,y1]of boxes){if(a1<=a0||y1<=y0)continue;const w=A==='x'?a1-a0:l.sw,d=A==='x'?l.sd:a1-a0,x0=A==='x'?a0:0,z0=A==='x'?0:a0,h=y1-y0;
+    q([x0,y1,z0],[1,0,0],[0,0,1],w,d,1);q([x0,y0,z0],[1,0,0],[0,0,1],w,d,.6);q([x0,y0,z0+d],[1,0,0],[0,1,0],w,h,.7);q([x0,y0,z0],[1,0,0],[0,1,0],w,h,.7);q([x0,y0,z0],[0,0,1],[0,1,0],d,h,.55);q([x0+w,y0,z0],[0,0,1],[0,1,0],d,h,.55)}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.computeBoundingSphere();return g}
 /* placement */
-const rotOf=it=>it.wall?WALL_ROT[it.wl]:it.rot;
+/* wall objects hang on a room wall (wl, u) or are mounted on any other vertical side (mt: x, z on the face, r facing; lv = the block, on = the piece) */
+const rotOf=it=>it.wall?(it.mt?it.mt.r:WALL_ROT[it.wl]):it.rot;
 const VBC=new Map();function boxOf(it){let b=VBC.get(it.vox);if(b===undefined){const m=decVox(it.vox);b=m?voxBox(m):null;VBC.set(it.vox,b)}return b}
 function footOf(it){const b=boxOf(it)||{sx:1,sy:1,sz:1},r=rotOf(it)&1;return{fw:r?b.sz:b.sx,fd:r?b.sx:b.sz,h:b.sy,b}}
 const snapC=(v,size,max)=>clamp(Math.round(v-size/2)+size/2,size/2,Math.max(size/2,max-size/2));
-function settle(it){const f=footOf(it);if(it.wall){it.u=snapC(it.u,f.b.sx,wallLen(it.wl));it.y=clamp(Math.round(it.y),0,Math.max(0,ROOM.H-f.h))}else{it.x=snapC(it.x,f.fw,ROOM.W);it.z=snapC(it.z,f.fd,ROOM.D);it.y=clamp(Math.round(it.y||0),0,ROOM.H-1)}}
+function settle(it){const f=footOf(it);if(it.wall&&it.mt){it.y=clamp(Math.round(it.y),0,Math.max(0,ROOM.H-f.h))}else if(it.wall){it.u=snapC(it.u,f.b.sx,wallLen(it.wl));it.y=clamp(Math.round(it.y),0,Math.max(0,ROOM.H-f.h))}else{it.x=snapC(it.x,f.fw,ROOM.W);it.z=snapC(it.z,f.fd,ROOM.D);it.y=clamp(Math.round(it.y||0),0,ROOM.H-1)}}
 const shOf=l=>l.sh||1;
 function settleLv(l){l.x=snapC(l.x,l.sw,ROOM.W);l.z=snapC(l.z,l.sd,ROOM.D);l.y=clamp(Math.round(l.y),0,ROOM.H-shOf(l))}
 function wallPoint(k,u,y){return k===0?[u,y,.02]:k===1?[ROOM.W-.02,y,u]:k===2?[u,y,ROOM.D-.02]:[.02,y,u]}
 /* walls: the four sides of the room, with real openings where doors hang */
-function doorHoles(k){const out=[];for(const it of DEC().items){if(!it.wall||it.wl!==k||it.cat!=='doors')continue;const b=boxOf(it);if(!b)continue;
+function doorHoles(k){const out=[];for(const it of DEC().items){if(!it.wall||it.mt||it.wl!==k||it.cat!=='doors')continue;const b=boxOf(it);if(!b)continue;
     const len=wallLen(k),c=k<2?it.u:len-it.u,h0=clamp(c-b.sx/2,.02,len-.02),h1=clamp(c+b.sx/2,.02,len-.02),y0=it.y,y1=Math.min(ROOM.H-.02,it.y+b.sy);if(h1-h0>.1&&y1>y0)out.push([h0,h1,y0,y1])}
   out.sort((a,b)=>a[0]-b[0]);const m=[];for(const h of out){const l=m[m.length-1];if(l&&h[0]<=l[1]){l[1]=Math.max(l[1],h[1]);l[2]=Math.min(l[2],h[2]);l[3]=Math.max(l[3],h[3])}else m.push(h.slice())}return m}
 function wallGeo(k,holes){const T=THREE,len=wallLen(k),s=new T.Shape(),low=holes.filter(h=>h[2]<.05);
@@ -905,11 +915,11 @@ function itemObj(it){const T=THREE;let o=R3.items.get(it.id);if(o&&o.vox!==it.vo
   if(!o){const m=decVox(it.vox),g=new T.Group(),mesh=m?voxMesh(m,false):null;if(mesh){mesh.material.userData.base=1;tintMat(mesh.material);g.add(mesh)}o={vox:it.vox,g,mesh,ghost:false};R3.sc.add(g);R3.items.set(it.id,o)}
   const b=boxOf(it);if(o.mesh&&b){o.mesh.userData.it=it;o.mesh.position.set(-(b.x0+b.sx/2),-b.y0,it.wall?-b.z0:-(b.z0+b.sz/2))}
   o.g.rotation.y=rotOf(it)*Math.PI/2;
-  if(it.wall)o.g.position.set(...wallPoint(it.wl,it.u,it.y));else o.g.position.set(it.x,(it.flat&&b?FLAT_TOP-b.sy:0)+(it.y||0),it.z);
+  if(it.wall)o.g.position.set(...(it.mt?[it.mt.x,it.y,it.mt.z]:wallPoint(it.wl,it.u,it.y)));else o.g.position.set(it.x,(it.flat&&b?FLAT_TOP-b.sy:0)+(it.y||0),it.z);
   return o}
-function levelObj(l){const T=THREE;let o=R3.levels.get(l.id);const key=l.sw+'x'+l.sd+'x'+shOf(l)+'|'+l.pat.px;
+function levelObj(l){const T=THREE;let o=R3.levels.get(l.id);const holes=lvHoles(l),key=l.sw+'x'+l.sd+'x'+shOf(l)+'|'+l.pat.px+'|'+holes.map(h=>[h.A,h.h0,h.h1,h.y0,h.y1].join()).join(';');
   if(o&&o.key!==key){R3.sc.remove(o.mesh);o.mesh.geometry.dispose();o.mesh.material.dispose();o=null}
-  if(!o){const mat=new T.MeshBasicMaterial({map:patTex(l.pat),vertexColors:true,side:T.DoubleSide});mat.userData.base=1;tintMat(mat);const mesh=new T.Mesh(boxGeo(l.sw,shOf(l),l.sd),mat);R3.sc.add(mesh);o={mesh,key,ghost:false};R3.levels.set(l.id,o)}
+  if(!o){const mat=new T.MeshBasicMaterial({map:patTex(l.pat),vertexColors:true,side:T.DoubleSide});mat.userData.base=1;tintMat(mat);const mesh=new T.Mesh(holes.length?holeGeo(l,holes):boxGeo(l.sw,shOf(l),l.sd),mat);R3.sc.add(mesh);o={mesh,key,ghost:false};R3.levels.set(l.id,o)}
   o.mesh.userData.lv=l;o.mesh.position.set(l.x-l.sw/2,l.y,l.z-l.sd/2);return o}
 function setGhost(o,mesh,on){if(o.ghost===on||!mesh)return;o.ghost=on;const m=mesh.material;if(m.userData.at==null)m.userData.at=m.alphaTest;m.transparent=on;m.opacity=on?.2:1;m.alphaTest=on?.01:m.userData.at;m.depthWrite=!on;m.needsUpdate=true}
 
@@ -928,7 +938,7 @@ const NW=ROOM.W,NH=ROOM.H,ND=ROOM.D,gi=(x,y,z)=>x+NW*(z+ND*y),JUMP=[0,3,4,6],MAX
 let NAV=null,navV=-1;
 function nav(){if(NAV&&navV===decorV)return NAV;navV=decorV;const d=DEC(),n=NW*NH*ND,g=new Uint8Array(n),own=new Int16Array(n).fill(-1);
   const set=(x,y,z,t,k)=>{if(x>=0&&y>=0&&z>=0&&x<NW&&y<NH&&z<ND){const i=gi(x,y,z);if(t>g[i])g[i]=t;if(k>=0)own[i]=k}};
-  for(const l of d.levels||[])for(let x=Math.round(l.x-l.sw/2);x<Math.round(l.x+l.sw/2);x++)for(let z=Math.round(l.z-l.sd/2);z<Math.round(l.z+l.sd/2);z++)for(let k=0,t=shOf(l);k<t;k++)set(x,l.y+k,z,k===t-1?1:2,-1);
+  for(const l of d.levels||[]){const HL=lvHoles(l);for(let x=Math.round(l.x-l.sw/2);x<Math.round(l.x+l.sw/2);x++)for(let z=Math.round(l.z-l.sd/2);z<Math.round(l.z+l.sd/2);z++)for(let k=0,t=shOf(l);k<t;k++){const yy=l.y+k;if(HL.some(h=>{const c=(h.A==='x'?x:z)+.5;return c>h.h0&&c<h.h1&&yy+.5>h.y0&&yy+.5<h.y1}))continue;set(x,yy,z,k===t-1?1:2,-1)}}
   d.items.forEach((it,k)=>{if(it.wall||it.flat)return;const m=decVox(it.vox),b=boxOf(it);if(!m||!b)return;const t=SURF(it.cat)||(!isBuild(it.cat)&&climbOf(it))?1:2,r=rotOf(it),c=Math.round(Math.cos(r*Math.PI/2)),s=Math.round(Math.sin(r*Math.PI/2));
     for(let z=b.z0;z<=b.z1;z++)for(let y=b.y0;y<=b.y1;y++)for(let x=b.x0;x<=b.x1;x++){if(!m.occ[vi(x,y,z)])continue;const lx=x-(b.x0+b.sx/2)+.5,lz=z-(b.z0+b.sz/2)+.5;
       set(Math.floor(it.x+lx*c+lz*s),y-b.y0+(it.y||0),Math.floor(it.z-lx*s+lz*c),t,isBuild(it.cat)?-1:k)}});
@@ -1063,7 +1073,7 @@ function drawHouse(dt,night){if(!R3)return;const now=Date.now();hatchDue(now);
   syncRoom();placeCam();
   R3.skirt.forEach((g,k)=>g.visible=wallShown(k));
   const build=EDIT&&HMODE==='build';
-  for(const it of DEC().items){const o=R3.items.get(it.id);if(!o)continue;o.g.visible=!it.wall||wallShown(it.wl);setGhost(o,o.mesh,build&&isFurn(it))}
+  for(const it of DEC().items){const o=R3.items.get(it.id);if(!o)continue;o.g.visible=!it.wall||!!it.mt||wallShown(it.wl);setGhost(o,o.mesh,build&&isFurn(it))}
   if(!(pd&&pd.mode==='drag'))nav();
   for(const h of S.habs)step(h,actor(h),dt,night,now);
   separate();
@@ -1119,7 +1129,7 @@ hc.addEventListener('pointerdown',e=>{if(!R3)return;e.preventDefault();hc.setPoi
   if(HP.size>2)return;
   const hit=hitTest(e.clientX,e.clientY);pd={mode:'tap',x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,hit,moved:false,btn:e.pointerType==='mouse'&&e.button!==0};
   if(EDIT&&hit&&hit.type==='item'&&!pd.btn){const it=hit.it;sel={it};
-    if(it.wall)pd.off=[it.u-alongOf(hit.p,it.wl),it.y-hit.p.y];else{const s=surfaceAt(e.clientX,e.clientY,R3.items.get(it.id).mesh);pd.off=s?[it.x-s.p.x,it.z-s.p.z]:[0,0]}}
+    if(it.wall)pd.off=it.mt?[it.mt.r%2?it.mt.z-hit.p.z:it.mt.x-hit.p.x,it.y-hit.p.y]:[it.u-alongOf(hit.p,it.wl),it.y-hit.p.y];else{const s=surfaceAt(e.clientX,e.clientY,R3.items.get(it.id).mesh);pd.off=s?[it.x-s.p.x,it.z-s.p.z]:[0,0]}}
   else if(EDIT&&hit&&hit.type==='level'&&!pd.btn){const l=hit.lv;sel={lv:l};pd.off=[l.x-hit.p.x,l.z-hit.p.z]}
   else sel=null;renderBar()});
 hc.addEventListener('pointermove',e=>{const q=HP.get(e.pointerId);if(!q||!pd)return;q.x=e.clientX;q.y=e.clientY;
@@ -1129,9 +1139,9 @@ hc.addEventListener('pointermove',e=>{const q=HP.get(e.pointerId);if(!q||!pd)ret
   if(pd.mode==='drag'){
     if(pd.hit.type==='level')dragLevel(pd.hit.lv,e);
     else{const it=pd.hit.it;
-      if(it.wall){const hs=rayAt(e.clientX,e.clientY).intersectObjects(R3.walls.filter((w,k)=>wallShown(k)),false);if(hs.length){const x=hs[0],k=x.object.userData.k;if(k!==it.wl){it.wl=k;pd.off[0]=0}it.u=alongOf(x.point,k)+pd.off[0];it.y=x.point.y+pd.off[1];settle(it);if(it.cat==='doors')decorV++}}
-      else if(it.cat==='stairs'&&stairWall(it,e)){}
-      else{const s=surfaceAt(e.clientX,e.clientY,R3.items.get(it.id).mesh);if(s){it.x=s.p.x+pd.off[0];it.z=s.p.z+pd.off[1];it.y=s.o===R3.floor?0:Math.round(s.p.y);settle(it)}}}
+      if(it.wall)mountDrag(it,e);
+      else if(it.cat==='stairs'&&(()=>{const o0=[it.x,it.y,it.z],ok=stairWall(it,e);if(ok)carryMounted('on',it.id,it.x-o0[0],it.y-o0[1],it.z-o0[2]);return ok})()){}
+      else{const s=surfaceAt(e.clientX,e.clientY,R3.items.get(it.id).mesh),o0=[it.x,it.y,it.z];if(s){it.x=s.p.x+pd.off[0];it.z=s.p.z+pd.off[1];it.y=s.o===R3.floor?0:Math.round(s.p.y);settle(it)}carryMounted('on',it.id,it.x-o0[0],it.y-o0[1],it.z-o0[2])}}
     const z=$('#storeZone');z.classList.add('on');const zr=z.getBoundingClientRect();pd.store=e.clientX>=zr.left&&e.clientX<=zr.right&&e.clientY>=zr.top&&e.clientY<=zr.bottom;z.classList.toggle('hot',pd.store)}});
 /* a level block goes on the floor, on top of or beside another block, or against a wall at the height you point at (a mezzanine) */
 /* stairs dragged onto a wall hang against it at the height you point at, so flights can climb the wall to a mezzanine */
@@ -1140,7 +1150,23 @@ function stairWall(it,e){const s=surfaceAt(e.clientX,e.clientY,R3.items.get(it.i
   const k=x.object.userData.k,p=x.point,f=footOf(it);it.y=Math.round(p.y-f.h/2);
   if(k===0){it.x=p.x;it.z=f.fd/2}else if(k===1){it.x=ROOM.W-f.fw/2;it.z=p.z}else if(k===2){it.x=p.x;it.z=ROOM.D-f.fd/2}else{it.x=f.fw/2;it.z=p.z}
   pd.off=[0,0];settle(it);it.y=Math.max(0,it.y);return true}
-function dragLevel(l,e){const mine=R3.levels.get(l.id).mesh,objs=[R3.floor];for(const o of R3.levels.values())if(o.mesh!==mine)objs.push(o.mesh);R3.walls.forEach((w,k)=>{if(wallShown(k))objs.push(w)});
+/* drag a wall object: onto a room wall you can see, or onto the side of a block (partition walls included) or of stairs */
+function mountDrag(it,e){const objs=R3.walls.filter((w,k)=>wallShown(k));for(const o of R3.levels.values())objs.push(o.mesh);
+  for(const x of DEC().items)if(x.cat==='stairs'&&x!==it){const o=R3.items.get(x.id);if(o&&o.mesh)objs.push(o.mesh)}
+  const h=rayAt(e.clientX,e.clientY).intersectObjects(objs,false)[0];if(!h)return;const o=h.object,p=h.point,b=footOf(it).b;
+  if(R3.walls.includes(o)){const k=o.userData.k;if(it.mt){delete it.mt;pd.off=[0,0]}if(k!==it.wl){it.wl=k;pd.off[0]=0}it.u=alongOf(p,k)+pd.off[0];it.y=p.y+pd.off[1];settle(it);decorV++;return}
+  let n=null,lv=null,on=null;
+  if(o.userData.lv){const u=o.userData.lv,q=.05;lv=u.id;n=p.x>=u.x+u.sw/2-q?[1,0,0]:p.x<=u.x-u.sw/2+q?[-1,0,0]:p.z>=u.z+u.sd/2-q?[0,0,1]:p.z<=u.z-u.sd/2+q?[0,0,-1]:null}
+  else if(o.userData.it){const F=(o.userData.faces||[])[Math.floor(h.faceIndex/2)];if(F){const D=DIRS[F[3]],a=rotOf(o.userData.it)*Math.PI/2,c=Math.cos(a),sn=Math.sin(a);n=[Math.round(D[0]*c+D[2]*sn),D[1],Math.round(-D[0]*sn+D[2]*c)];on=o.userData.it.id}}
+  if(!n||n[1])return;const r=n[2]>0?0:n[0]>0?1:n[2]<0?2:3;if(!it.mt||it.mt.r!==r)pd.off=[0,0];
+  const a=Math.round((r%2?p.z:p.x)+pd.off[0]-b.sx/2)+b.sx/2;
+  it.mt={...(r%2?{x:p.x+n[0]*.02,z:a}:{x:a,z:p.z+n[2]*.02}),r,...(lv?{lv}:{}),...(on?{on}:{})};it.y=it.cat==='doors'&&lv?o.userData.lv.y:p.y+pd.off[1];settle(it);decorV++}
+/* things mounted on a block or a piece go along when it moves */
+function carryMounted(key,id,dx,dy,dz){if(!dx&&!dy&&!dz)return;for(const x of DEC().items)if(x.mt&&x.mt[key]===id){x.mt.x+=dx;x.mt.z+=dz;x.y+=dy}}
+/* door openings in a block: along x or z, in world units */
+function lvHoles(l){const out=[];for(const it of DEC().items){if(it.cat!=='doors'||!it.mt||it.mt.lv!==l.id)continue;const b=boxOf(it);if(!b)continue;const A=it.mt.r%2?'z':'x',c=it.mt[A];out.push({A,h0:c-b.sx/2,h1:c+b.sx/2,y0:it.y,y1:it.y+b.sy})}return out}
+function dragLevel(l,e){const o0=[l.x,l.y,l.z];dragLevel0(l,e);carryMounted('lv',l.id,l.x-o0[0],l.y-o0[1],l.z-o0[2])}
+function dragLevel0(l,e){const mine=R3.levels.get(l.id).mesh,objs=[R3.floor];for(const o of R3.levels.values())if(o.mesh!==mine)objs.push(o.mesh);R3.walls.forEach((w,k)=>{if(wallShown(k))objs.push(w)});
   const x=rayAt(e.clientX,e.clientY).intersectObjects(objs,false)[0];if(!x)return;const o=x.object,p=x.point;
   if(o===R3.floor){l.y=0;l.x=p.x+pd.off[0];l.z=p.z+pd.off[1]}
   else if(o.userData.lv){const u=o.userData.lv,e=.05,sx=Math.abs(p.x-(u.x+u.sw/2))<e?1:Math.abs(p.x-(u.x-u.sw/2))<e?-1:0,sz=Math.abs(p.z-(u.z+u.sd/2))<e?1:Math.abs(p.z-(u.z-u.sd/2))<e?-1:0;
