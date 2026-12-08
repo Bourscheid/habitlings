@@ -181,6 +181,7 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
 #loupe{position:fixed;width:84px;height:84px;border-radius:50%;border:4px solid #fff;box-shadow:0 0 0 2px rgba(0,0,0,.4),0 10px 30px rgba(0,0,0,.4);pointer-events:none;display:none;z-index:9;overflow:hidden;transform:translate(-50%,-130%)}
 #loupe i{position:absolute;left:0;right:0;height:50%}#loupe i:first-child{top:0}#loupe i:last-child{bottom:0}
 #dropDot{position:fixed;width:34px;height:34px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 14px rgba(0,0,0,.4);pointer-events:none;display:none;z-index:9;transform:translate(-50%,-50%)}
+.scrub{min-width:44px;padding:9px 6px;text-align:center;border-radius:10px;background:var(--n2);cursor:ew-resize;touch-action:none;user-select:none;-webkit-user-select:none}.scrub.on{background:var(--m);color:var(--n)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;font-size:15px}
 #vEditor:not([data-kind=critter]) .crit{display:none}
 #vEditor[data-view=vox] #ec,#vEditor:not([data-view=vox]) #ev{display:none}
@@ -1124,14 +1125,20 @@ hc.addEventListener('wheel',e=>{e.preventDefault();CAM.zoom=clamp(CAM.zoom*Math.
 hc.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
 /* floor block sheet: size, height and pattern of a level block */
 let blk=null;
+const blkSet=(l,k,v)=>{l[k]=k==='y'?clamp(v,0,ROOM.H-1):clamp(v,1,k==='sw'?ROOM.W:ROOM.D);settleLv(l);decorV++};
+/* slide a finger (or the mouse) sideways on a block number: one step every 14 px */
+{let sc=null;const bb=$('#bBody');
+  bb.addEventListener('pointerdown',e=>{const t=e.target.closest('.scrub');if(!t||!blk)return;e.preventDefault();t.setPointerCapture(e.pointerId);sc={t,k:t.dataset.k,x:e.clientX,v:blk[t.dataset.k]};t.classList.add('on')});
+  bb.addEventListener('pointermove',e=>{if(!sc||!blk)return;const v=sc.v+Math.round((e.clientX-sc.x)/14);if(v!==blk[sc.k]){blkSet(blk,sc.k,v);sc.t.textContent=blk[sc.k]}});
+  const end=()=>{if(!sc)return;sc.t.classList.remove('on');sc=null;decorChanged();renderBlock()};bb.addEventListener('pointerup',end);bb.addEventListener('pointercancel',end)}
 function openBlock(l){blk=l;sel={lv:l};renderBlock();openOv('ovB');renderBar()}
 function blockPats(){const d=DEC(),list=[{id:'__floor',name:'House floor',t:d.floor}];for(const t of S.sets)if(t.kind==='tile'&&t.style===STYLE)list.push({id:t.id,name:t.name,t:{w:t.w,h:t.h,px:t.sprite[0]}});return list}
 function renderBlock(){const l=blk;if(!l)return;const pats=blockPats();
-  $('#bBody').innerHTML=`<div class="kv"><span>Width</span><div class="row"><button class="tb" data-act="blk" data-k="sw" data-d="-1" aria-label="Narrower">−</button><b>${l.sw}</b><button class="tb" data-act="blk" data-k="sw" data-d="1" aria-label="Wider">+</button></div>
-  <span>Depth</span><div class="row"><button class="tb" data-act="blk" data-k="sd" data-d="-1" aria-label="Shallower">−</button><b>${l.sd}</b><button class="tb" data-act="blk" data-k="sd" data-d="1" aria-label="Deeper">+</button></div>
-  <span>Height</span><div class="row"><button class="tb" data-act="blk" data-k="y" data-d="-1" aria-label="Lower">−</button><b>${l.y}</b><button class="tb" data-act="blk" data-k="y" data-d="1" aria-label="Higher">+</button></div></div>
+  $('#bBody').innerHTML=`<div class="kv"><span>Width</span><div class="row"><button class="tb" data-act="blk" data-k="sw" data-d="-1" aria-label="Narrower">−</button><b class="scrub" data-k="sw" title="Slide to change">${l.sw}</b><button class="tb" data-act="blk" data-k="sw" data-d="1" aria-label="Wider">+</button><button class="tb" data-act="blkFill" data-k="sw" aria-label="Fill the room’s width">Fill</button></div>
+  <span>Depth</span><div class="row"><button class="tb" data-act="blk" data-k="sd" data-d="-1" aria-label="Shallower">−</button><b class="scrub" data-k="sd" title="Slide to change">${l.sd}</b><button class="tb" data-act="blk" data-k="sd" data-d="1" aria-label="Deeper">+</button><button class="tb" data-act="blkFill" data-k="sd" aria-label="Fill the room’s depth">Fill</button></div>
+  <span>Height</span><div class="row"><button class="tb" data-act="blk" data-k="y" data-d="-1" aria-label="Lower">−</button><b class="scrub" data-k="y" title="Slide to change">${l.y}</b><button class="tb" data-act="blk" data-k="y" data-d="1" aria-label="Higher">+</button></div></div>
   <h3>Pattern</h3><div class="sps">${pats.map(p=>`<button class="sp" data-act="blkPat" data-id="${esc(p.id)}" aria-pressed="${p.t.px===l.pat.px}"><canvas></canvas>${esc(p.name)}</button>`).join('')}</div>
-  <p class="meta">Sizes from 1 voxel up to the whole floor (${ROOM.W}×${ROOM.D}). Drag a block onto another to stack it, onto a block’s side to join it at the same height, or against a wall to make a mezzanine. Add stairs so habitlings can climb up; drag stairs onto a wall to hang them at that height.</p>`;
+  <p class="meta">Sizes from 1 voxel up to the whole floor (${ROOM.W}×${ROOM.D}). Slide a finger left or right on a number to change it quickly; Fill stretches the block across the room that way, for a mezzanine. Drag a block onto another to stack it, onto a block’s side to join it at the same height, or against a wall to make a mezzanine. Add stairs so habitlings can climb up; drag stairs onto a wall to hang them at that height.</p>`;
   $('#bBody').querySelectorAll('.sp canvas').forEach((c,i)=>{const t=pats[i].t;putPx(c,decF(t.px,t.w*t.h),t.w,t.h)})}
 function addLevel(pat){const l={id:uid(),x:ROOM.W/2,z:ROOM.D/2,y:0,sw:4,sd:4,pat:{...pat}};settleLv(l);(DEC().levels=DEC().levels||[]).push(l);sel={lv:l};decorChanged();renderBar();return l}
 
@@ -1891,7 +1898,8 @@ const ACT={
   rotItem:()=>{if(sel&&sel.lv){const l=sel.lv;[l.sw,l.sd]=[l.sd,l.sw];settleLv(l);decorChanged();sfx('turn');return}const it=sel&&sel.it;if(!it||it.wall)return;it.rot=(it.rot+1)&3;settle(it);decorChanged();sfx('turn')},
   hMode:b=>{if(HMODE===b.dataset.m)return;HMODE=b.dataset.m;sel=null;renderBar();toast(HMODE==='build'?'Building: floors, walls, windows, doors, stairs and blocks.':'Furniture: move, add and redraw furniture.')},
   addLv:b=>{const p=blockPats().find(x=>x.id===b.dataset.id);if(!p)return;addLevel(p.t);closeOv('ovF');sfx('drop');toast('Block added. Drag it into place, or tap it to change its size.')},
-  blk:b=>{const l=blk;if(!l)return;const k=b.dataset.k,d=+b.dataset.d;if(k==='y')l.y=clamp(l.y+d,0,ROOM.H-1);else l[k]=clamp(l[k]+d,1,k==='sw'?ROOM.W:ROOM.D);settleLv(l);decorChanged();renderBlock()},
+  blk:b=>{const l=blk;if(!l)return;blkSet(l,b.dataset.k,l[b.dataset.k]+(+b.dataset.d));decorChanged();renderBlock()},
+  blkFill:b=>{const l=blk;if(!l)return;const k=b.dataset.k;blkSet(l,k,k==='sw'?ROOM.W:ROOM.D);decorChanged();renderBlock()},
   blkPat:b=>{const l=blk;if(!l)return;const p=blockPats().find(x=>x.id===b.dataset.id);if(!p)return;l.pat={...p.t};decorChanged();renderBlock()},
   blkDel:()=>{const l=blk;if(!l)return;DEC().levels=DEC().levels.filter(x=>x!==l);blk=null;sel=null;decorChanged();closeOv('ovB');renderBar();sfx('store');toast('Block removed.')},
   confOpen:()=>{renderConf();openOv('ovConf')},
