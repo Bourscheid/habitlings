@@ -528,26 +528,45 @@ const DIRS=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],DIR_L=['Right','
 const FU=[[0,0,-1],[0,0,1],[1,0,0],[1,0,0],[1,0,0],[-1,0,0]],FV=[[0,-1,0],[0,-1,0],[0,0,1],[0,0,-1],[0,-1,0],[0,-1,0]];
 /* the voxel at column c, row r, k steps deep, seen from side d (same orientation as FU/FV) */
 const SEEN=[(c,r,k)=>[15-k,15-r,15-c],(c,r,k)=>[k,15-r,c],(c,r,k)=>[c,15-k,r],(c,r,k)=>[c,k,15-r],(c,r,k)=>[c,15-r,15-k],(c,r,k)=>[15-c,15-r,k]];
-const newVox=()=>({occ:new Uint8Array(VN),tex:DIRS.map(()=>new Uint8Array(VN*16))});
-const cloneVox=m=>({occ:m.occ.slice(),tex:m.tex.map(t=>t.slice())});
+/* Quarter voxels: a voxel can be partly filled. m.sub maps a voxel to a 4×4×4 mask of its quarter cubes (1 = filled);
+   a voxel with no mask is whole. A quarter cube's face shows the matching pixel of its voxel's 4×4 face. */
+const newVox=()=>({occ:new Uint8Array(VN),tex:DIRS.map(()=>new Uint8Array(VN*16)),sub:new Map()});
+const cloneSub=s=>new Map([...(s||new Map())].map(([k,v])=>[k,v.slice()]));
+const cloneVox=m=>({occ:m.occ.slice(),tex:m.tex.map(t=>t.slice()),sub:cloneSub(m.sub)});
+const QI=(a,b,c)=>a+4*(b+4*c),QN=VG*4;
+/* is the quarter cube at X,Y,Z (0..63) filled? */
+function qOcc(m,X,Y,Z){if(X<0||Y<0||Z<0||X>=QN||Y>=QN||Z>=QN)return 0;const v=vi(X>>2,Y>>2,Z>>2);if(!m.occ[v])return 0;const s=m.sub&&m.sub.get(v);return s?s[QI(X&3,Y&3,Z&3)]:1}
+function qSet(m,X,Y,Z,on){if(X<0||Y<0||Z<0||X>=QN||Y>=QN||Z>=QN)return false;const v=vi(X>>2,Y>>2,Z>>2),i=QI(X&3,Y&3,Z&3),S=m.sub||(m.sub=new Map());let s=S.get(v);
+  if(on){if(!m.occ[v]){m.occ[v]=1;s=new Uint8Array(64);s[i]=1;S.set(v,s);return true}if(!s||s[i])return false;s[i]=1;if(s.every(Boolean))S.delete(v);return true}
+  if(!m.occ[v])return false;if(!s){s=new Uint8Array(64).fill(1);S.set(v,s)}if(!s[i])return false;s[i]=0;if(!s.some(Boolean)){m.occ[v]=0;S.delete(v)}return true}
+/* the face pixel (pu,pv) that the quarter cube (a,b,c) inside its voxel shows on side d */
+function qPix(d,q){const U=FU[d],V=FV[d],au=U[0]?0:U[1]?1:2,av=V[0]?0:V[1]?1:2;return[U[au]>0?q[au]:3-q[au],V[av]>0?q[av]:3-q[av]]}
+/* does pixel (pu,pv) of voxel v's side d have any quarter cube behind it? */
+function qCol(m,v,d,pu,pv){const s=m.sub&&m.sub.get(v);if(!s)return true;const U=FU[d],V=FV[d],N=DIRS[d],au=U[0]?0:U[1]?1:2,av=V[0]?0:V[1]?1:2,an=N[0]?0:N[1]?1:2,q=[0,0,0];
+  q[au]=U[au]>0?pu:3-pu;q[av]=V[av]>0?pv:3-pv;for(let k=0;k<4;k++){q[an]=k;if(s[QI(q[0],q[1],q[2])])return true}return false}
+const subHex=s=>{let h='';for(let i=0;i<64;i+=4)h+=(s[i]|s[i+1]<<1|s[i+2]<<2|s[i+3]<<3).toString(16);return h};
+const hexSub=h=>{const s=new Uint8Array(64);for(let i=0;i<16;i++){const n=parseInt(h[i],16);for(let b=0;b<4;b++)s[i*4+b]=n>>b&1}return s};
 function encRaw(u){const n=u.length;let s='',i=0;while(i<n){const v=u[i];let k=1;while(i+k<n&&u[i+k]===v&&k<1295)k++;s+=ALPH[v]+k.toString(36).padStart(2,'0');i+=k}return s}
-const encVox=m=>'V1;'+encRaw(m.occ)+';'+m.tex.map(encF).join(';');
+const encVox=m=>{const subs=[...(m.sub||[])].filter(([v])=>m.occ[v]).map(([v,s])=>v.toString(36)+':'+subHex(s));return'V1;'+encRaw(m.occ)+';'+m.tex.map(encF).join(';')+(subs.length?';'+subs.join(','):'')};
 const VXC=new Map();
-function decVox(s){if(typeof s!=='string')return null;const c=VXC.get(s);if(c)return c;const p=s.split(';');if(p.length!==8||p[0]!=='V1')return null;
+function decVox(s){if(typeof s!=='string')return null;const c=VXC.get(s);if(c)return c;const p=s.split(';');if((p.length!==8&&p.length!==9)||p[0]!=='V1')return null;
   const occ=decF(p[1],VN);if(!occ||occ.some(v=>v>1))return null;const tex=[];for(let d=0;d<6;d++){const t=decF(p[2+d],VN*16);if(!t)return null;tex.push(t)}
-  const m={occ,tex};if(VXC.size>200)VXC.clear();VXC.set(s,m);return m}
+  const sub=new Map();if(p[8])for(const e of p[8].split(',')){const[a,h]=e.split(':'),v=parseInt(a,36);if(!(v>=0&&v<VN)||!/^[0-9a-f]{16}$/.test(h||''))return null;const q=hexSub(h);if(occ[v]&&q.some(Boolean)&&!q.every(Boolean))sub.set(v,q)}
+  const m={occ,tex,sub};if(VXC.size>200)VXC.clear();VXC.set(s,m);return m}
 const openVox=s=>{const m=decVox(s);return m?cloneVox(m):null};
 function voxBox(m){let x0=VG,y0=VG,z0=VG,x1=-1,y1=-1,z1=-1;for(let z=0;z<VG;z++)for(let y=0;y<VG;y++)for(let x=0;x<VG;x++)if(m.occ[vi(x,y,z)]){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z}
   return x1<0?null:{x0,y0,z0,x1,y1,z1,sx:x1-x0+1,sy:y1-y0+1,sz:z1-z0+1}}
-const exposed=(m,x,y,z,d)=>{const D=DIRS[d],a=x+D[0],b=y+D[1],c=z+D[2];return!inV(a,b,c)||!m.occ[vi(a,b,c)]};
+const exposed=(m,x,y,z,d)=>{const D=DIRS[d],a=x+D[0],b=y+D[1],c=z+D[2];if(!inV(a,b,c))return true;const w=vi(a,b,c);return!m.occ[w]||!!(m.sub&&m.sub.has(w))};
 /* one side of the piece as a flat picture: the frontmost voxel face in each column, cropped to the piece */
 /* K>0 looks deeper: the layers in front of K are hidden, and each column shows the first face at K or behind it that faces this side and isn't covered.
    The crop stays the piece's full outline, so the picture doesn't jump while you slide. */
-function projSide(m,d,K=0){const f=SEEN[d],col=new Int32Array(256).fill(-1);let c0=16,c1=-1,r0=16,r1=-1;
-  for(let r=0;r<16;r++)for(let c=0;c<16;c++){let any=false;for(let k=0;k<16;k++){const[x,y,z]=f(c,r,k),v=vi(x,y,z);if(!m.occ[v])continue;any=true;if(k>=K&&(!K||exposed(m,x,y,z,d))){col[r*16+c]=v;break}}
+function projSide(m,d,K=0){const f=SEEN[d],col=new Int32Array(256*16).fill(-1);let c0=16,c1=-1,r0=16,r1=-1;
+  /* per pixel: a partly filled voxel only covers the pixels with quarter cubes behind them; the others show what is further back */
+  for(let r=0;r<16;r++)for(let c=0;c<16;c++){let any=false,left=16;const o=(r*16+c)*16;for(let k=0;k<16&&left;k++){const[x,y,z]=f(c,r,k),v=vi(x,y,z);if(!m.occ[v])continue;any=true;if(k<K||(K&&!exposed(m,x,y,z,d)))continue;
+      for(let p=0;p<16;p++)if(col[o+p]<0&&qCol(m,v,d,p&3,p>>2)){col[o+p]=v;left--}}
     if(any){c0=Math.min(c0,c);c1=Math.max(c1,c);r0=Math.min(r0,r);r1=Math.max(r1,r)}}
   if(c1<0)return null;const w=(c1-c0+1)*VP,h=(r1-r0+1)*VP,map=new Int32Array(w*h).fill(-1),u=new Uint8Array(w*h),t=m.tex[d];
-  for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){const v=col[r*16+c];if(v<0)continue;for(let pv=0;pv<VP;pv++)for(let pu=0;pu<VP;pu++){const i=((r-r0)*VP+pv)*w+(c-c0)*VP+pu,ti=v*16+pv*VP+pu;map[i]=ti;u[i]=t[ti]}}
+  for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){for(let pv=0;pv<VP;pv++)for(let pu=0;pu<VP;pu++){const v=col[(r*16+c)*16+pv*4+pu];if(v<0)continue;const i=((r-r0)*VP+pv)*w+(c-c0)*VP+pu,ti=v*16+pv*VP+pu;map[i]=ti;u[i]=t[ti]}}
   return{d,w,h,map,u}}
 /* how deep the piece goes when seen from side d: its first layer and the number of layers */
 function sideDepth(m,d){const f=SEEN[d];let k0=16,k1=-1;for(let r=0;r<16;r++)for(let c=0;c<16;c++)for(let k=0;k<16;k++){const[x,y,z]=f(c,r,k);if(m.occ[vi(x,y,z)]){k0=Math.min(k0,k);k1=Math.max(k1,k)}}return k1<0?{k0:0,n:0}:{k0,n:k1-k0+1}}
@@ -866,18 +885,29 @@ function tintMat(m){const b=m.userData.base||1;m.color.setRGB(tintNow[0]*b,tintN
 /* a piece as a mesh: one quad per exposed voxel face, its 4×4 pixels packed into an atlas.
    ghost: editor look, where unpainted pixels show as a faint cube so you can see the voxels. */
 const SHADE=[.8,.8,1,.62,.92,.92];
-function voxMesh(m,ghost){const T=THREE,faces=[];
-  for(let z=0;z<VG;z++)for(let y=0;y<VG;y++)for(let x=0;x<VG;x++){const v=vi(x,y,z);if(!m.occ[v])continue;
-    for(let d=0;d<6;d++){if(!exposed(m,x,y,z,d))continue;if(!ghost){const t=m.tex[d];let any=0;for(let k=0;k<16;k++)if(t[v*16+k]){any=1;break}if(!any)continue}faces.push([x,y,z,d,v])}}
+function voxMesh(m,ghost){const T=THREE,faces=[],sub=m.sub||new Map();
+  const painted=(v,d)=>{const t=m.tex[d];for(let k=0;k<16;k++)if(t[v*16+k])return true;return false};
+  /* faces: [X,Y,Z,d,size,v,colour] in quarter units. A whole voxel facing empty space is one 4×4-pixel face (size 4);
+     where quarter cubes are involved, each visible quarter face is its own one-pixel face (size 1) */
+  for(let z=0;z<VG;z++)for(let y=0;y<VG;y++)for(let x=0;x<VG;x++){const v=vi(x,y,z);if(!m.occ[v])continue;const s=sub.get(v);
+    for(let d=0;d<6;d++){const D=DIRS[d],a=x+D[0],b=y+D[1],c=z+D[2],w=inV(a,b,c)?vi(a,b,c):-1,wo=w>=0&&m.occ[w],ws=wo&&sub.has(w);
+      if(!s&&!wo){if(ghost||painted(v,d))faces.push([x*4,y*4,z*4,d,4,v,0]);continue}
+      if(!s&&!ws)continue;
+      const an=D[0]?0:D[1]?1:2,edge=D[an]>0?3:0,q=[0,0,0];
+      for(let k=0;k<64;k++){q[0]=k&3;q[1]=(k>>2)&3;q[2]=k>>4;if(s?!s[k]:q[an]!==edge)continue;
+        const X=x*4+q[0],Y=y*4+q[1],Z=z*4+q[2];if(qOcc(m,X+D[0],Y+D[1],Z+D[2]))continue;
+        const[pu,pv]=qPix(d,q),val=m.tex[d][v*16+pv*4+pu];if(!val&&!ghost)continue;faces.push([X,Y,Z,d,1,v,val||-1])}}}
   if(!faces.length)return null;
-  /* each face gets a 1-pixel border repeating its edge, so the smooth pixel filter never picks up a neighbour's colour */
-  const n=faces.length,cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols),TS=VP+2,aw=cols*TS,ah=rows*TS,cv=document.createElement('canvas');cv.width=aw;cv.height=ah;
-  const cx=cv.getContext('2d'),im=cx.createImageData(aw,ah),D=im.data,pos=new Float32Array(n*18),uv=new Float32Array(n*12),col=new Float32Array(n*18);
-  faces.forEach(([x,y,z,d,v],i)=>{const ax=(i%cols)*TS+1,ay=Math.floor(i/cols)*TS+1,t=m.tex[d];
-    for(let gv=-1;gv<=VP;gv++)for(let gu=-1;gu<=VP;gu++){const pu=Math.min(VP-1,Math.max(0,gu)),pv=Math.min(VP-1,Math.max(0,gv)),val=t[v*16+pv*VP+pu],o=((ay+gv)*aw+ax+gu)*4;let q=RGB[val];
-      if(!val&&ghost)q=pu===0||pv===0?[86,110,136]:[58,78,100];if(q){D[o]=q[0];D[o+1]=q[1];D[o+2]=q[2];D[o+3]=255}}
-    const N=DIRS[d],U=FU[d],V=FV[d],TL=[x+.5+N[0]/2-U[0]/2-V[0]/2,y+.5+N[1]/2-U[1]/2-V[1]/2,z+.5+N[2]/2-U[2]/2-V[2]/2];
-    const P=(a,b)=>[TL[0]+U[0]*a+V[0]*b,TL[1]+U[1]*a+V[1]*b,TL[2]+U[2]*a+V[2]*b];
+  /* atlas: one tile per whole face, one per colour for quarter faces. Each tile has a 1-pixel border repeating its edge,
+     so the smooth pixel filter never picks up a neighbour's colour */
+  const tiles=new Map();let n=0;faces.forEach((F,fi)=>{const k=F[4]===4?'f'+fi:'c'+F[6];if(!tiles.has(k))tiles.set(k,n++);F.push(tiles.get(k))});
+  const cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols),TS=VP+2,aw=cols*TS,ah=rows*TS,cv=document.createElement('canvas');cv.width=aw;cv.height=ah;
+  const cx=cv.getContext('2d'),im=cx.createImageData(aw,ah),D=im.data,nf=faces.length,pos=new Float32Array(nf*18),uv=new Float32Array(nf*12),col=new Float32Array(nf*18),done=new Set();
+  faces.forEach((F,i)=>{const[X,Y,Z,d,sz,v,cl,ti]=F,ax=(ti%cols)*TS+1,ay=Math.floor(ti/cols)*TS+1,t=m.tex[d];
+    if(!done.has(ti)){done.add(ti);for(let gv=-1;gv<=VP;gv++)for(let gu=-1;gu<=VP;gu++){const pu=Math.min(VP-1,Math.max(0,gu)),pv=Math.min(VP-1,Math.max(0,gv)),val=sz===4?t[v*16+pv*VP+pu]:Math.max(cl,0),o=((ay+gv)*aw+ax+gu)*4;let q=RGB[val];
+      if(!val&&ghost)q=sz===4&&(pu===0||pv===0)?[86,110,136]:[58,78,100];if(q){D[o]=q[0];D[o+1]=q[1];D[o+2]=q[2];D[o+3]=255}}}
+    const N=DIRS[d],U=FU[d],V=FV[d],h=sz/8,TL=[0,1,2].map(a=>([X,Y,Z][a]+sz/2)/4+(N[a]-U[a]-V[a])*h);
+    const P=(a,b)=>[0,1,2].map(k=>TL[k]+(U[k]*a+V[k]*b)*sz/4);
     const u0=ax/aw,u1=(ax+VP)/aw,vt=1-ay/ah,vb=1-(ay+VP)/ah;
     const vs=[[P(0,0),u0,vt],[P(0,1),u0,vb],[P(1,0),u1,vt],[P(1,0),u1,vt],[P(0,1),u0,vb],[P(1,1),u1,vb]];
     vs.forEach(([p,a,b],k)=>{pos.set(p,i*18+k*3);uv.set([a,b],i*12+k*2);col.fill(SHADE[d],i*18+k*3,i*18+k*3+3)})});
@@ -1445,7 +1475,7 @@ function renderEd(){
   document.querySelectorAll('#vEditor [data-act=tool]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===ED.tool));
   $('#colDot').style.background=PAL[ED.col]||PAL[2];
   $('#bLayer').innerHTML=svg('layers');$('#bLayer').setAttribute('aria-label',ED.kind==='critter'?'Layers':'Views');$('#bLayer').hidden=ED.kind==='tile';
-  const vx=isVox();$('#vEditor').dataset.view=vx?'vox':'flat';$('#bCol').hidden=vx;$('#penSize').hidden=$('#penVal').hidden=vx;
+  const vx=isVox();$('#vEditor').dataset.view=vx?'vox':'flat';$('#bCol').hidden=vx;
   $('#eInfo').textContent=infoText();
   {const D=ED.kind==='item'&&!vx&&ED.view!=null?sideDepth(ED.vox,ED.view):{n:0};$('#depthBar').classList.toggle('on',D.n>1&&!clipOn);
    if(D.n>1){const n=ED.depth||0;$('#depthIn').max=D.n-1;$('#depthIn').value=n;$('#depthVal').textContent=n?`Layer ${n+1} of ${D.n}`:DIR_L[ED.view];$('#depthIn').setAttribute('aria-valuetext',n?`Layer ${n+1} of ${D.n}`:'Outside')}}
@@ -1454,7 +1484,7 @@ function renderEd(){
   $('#trayPen').classList.toggle('on',(pen||vx)&&!vs&&!clipOn);$('#trayMove').classList.toggle('on',ED.tool==='move'&&!vx&&!clipOn);$('#traySel').classList.toggle('on',ED.tool==='select'&&!vx&&!clipOn);$('#trayVSel').classList.toggle('on',vs&&!clipOn);
   document.querySelectorAll('#trayVSel .vdesel').forEach(b=>b.hidden=!curVSel());
   document.querySelectorAll('#vEditor .tb.desel').forEach(b=>b.hidden=!curSel());document.querySelectorAll('#traySel [data-act=selMode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===ED.selMode));$('#trayClip').classList.toggle('on',clipOn);
-  const sz=ED.tool==='erase'?ED.era:ED.pen;$('#penSize').value=sz;$('#penVal').textContent=sz+'px';
+  if(vx){const n=vBrush();$('#penSize').max=4;$('#penSize').value=n;$('#penVal').textContent=QL[n];$('#penSize').setAttribute('aria-label','Brush size in voxels')}else{const sz=ED.tool==='erase'?ED.era:ED.pen;$('#penSize').max=8;$('#penSize').value=sz;$('#penVal').textContent=sz+'px';$('#penSize').setAttribute('aria-label','Brush size')}
   $('#bFrame').textContent=String(ED.f+1);$('#bFrame').setAttribute('aria-label',`Layer ${ED.f+1}. Tap to switch`);
   $('#bPlay').innerHTML=svg(ED.playing?'pause':'play');$('#bPlay').setAttribute('aria-label',ED.playing?'Pause':'Play animation');
   $('#bBoth').setAttribute('aria-pressed',ED.both);
@@ -1535,7 +1565,7 @@ const markDirty=()=>{ED.dirty=true;if(ED.kind==='item'){if(ED.side)writeSide(ED.
 function op(fn){pushUndo(targets().map(i=>{const b=ED.fr[i].slice();ED.fr[i]=fn(ED.fr[i]);return{i,b,a:ED.fr[i].slice()}}));drawEd()}
 function goTo(i){if(ED.kind!=='critter')return;ED.st=Math.floor(i/12);ED.an=Math.floor(i/2)%6;ED.f=i%2}
 let flashT=null;function flash(m){const f=$('#eFlash');f.textContent=m;f.classList.add('on');clearTimeout(flashT);flashT=setTimeout(()=>f.classList.remove('on'),900)}
-function voxApply(x){if(x instanceof Uint8Array)ED.vox.occ=x.slice();else ED.vox=cloneVox(x);ED.vfl=null;ED.vsel=null;voxV++}
+function voxApply(x){if(x.os){ED.vox.occ=x.occ.slice();ED.vox.sub=cloneSub(x.sub)}else if(x instanceof Uint8Array)ED.vox.occ=x.slice();else ED.vox=cloneVox(x);ED.vfl=null;ED.vsel=null;voxV++}
 function undo(){const e=ED.undo.pop();if(!e){flash('Nothing to undo');return}if(e[0].vox)voxApply(e[0].b);else{e.forEach(o=>ED.fr[o.i]=o.b.slice());if(!e.some(o=>o.i===curI()))goTo(e[0].i);if('selB'in e)ED.sel=e.selB}ED.redo.push(e);markDirty();if(CT.t==='hue'){hueStart();CT.hue=0}renderEd();drawEd();sfx('undo');flash('Undo')}
 function redo(){const e=ED.redo.pop();if(!e){flash('Nothing to redo');return}if(e[0].vox)voxApply(e[0].a);else{e.forEach(o=>ED.fr[o.i]=o.a.slice());if(!e.some(o=>o.i===curI()))goTo(e[0].i);if('selA'in e)ED.sel=e.selA}ED.undo.push(e);markDirty();if(CT.t==='hue'){hueStart();CT.hue=0}renderEd();drawEd();sfx('redo');flash('Redo')}
 /* gestures */
@@ -1706,7 +1736,7 @@ bCol.addEventListener('pointercancel',()=>{cdrop=null;$('#dropDot').style.displa
    The selection tool drags a box: every voxel inside it, front to back, is selected. The move tool slides the selection (or the whole piece).
    Two fingers: drag to turn and tilt, pinch to zoom, twist to turn. A quick two-finger tap undoes. In Pencil mode a finger turns the view.
    Mouse: drag to turn, right- or middle-drag (or Space) to slide, wheel to zoom. */
-const ev=$('#ev');let EV=null,voxV=0;const EVC={az:-.6,el:.55,zoom:1,tx:0,ty:0,tz:0};
+const ev=$('#ev');let EV=null,voxV=0;const QL=['','¼','½','¾','1'];const EVC={az:-.6,el:.55,zoom:1,tx:0,ty:0,tz:0};
 /* slide the view so the piece follows the finger (dx, dy in screen pixels) */
 function evPan(dx,dy){const r=ev.getBoundingClientRect(),a=(r.width||1)/(r.height||1),S0=13/EVC.zoom,hh=a>=1?S0:S0/a,k=2*hh/(r.height||1),ca=Math.cos(EVC.az),sa=Math.sin(EVC.az),ce=Math.cos(EVC.el),se=Math.sin(EVC.el);
   EVC.tx=clamp(EVC.tx-ca*dx*k-se*sa*dy*k,-16,16);EVC.ty=clamp(EVC.ty+ce*dy*k,-16,16);EVC.tz=clamp(EVC.tz+sa*dx*k-se*ca*dy*k,-16,16)}
@@ -1728,30 +1758,40 @@ function drawEV(){if(!EV||!isVox()||document.body.dataset.view!=='editor')return
   c.left=-hw;c.right=hw;c.top=hh;c.bottom=-hh;c.updateProjectionMatrix();
   const d=100,X=8+EVC.tx,Y=4+EVC.ty,Z=8+EVC.tz;c.position.set(X+d*Math.cos(EVC.el)*Math.sin(EVC.az),Y+d*Math.sin(EVC.el),Z+d*Math.cos(EVC.el)*Math.cos(EVC.az));c.lookAt(X,Y,Z);
   EV.r.render(EV.sc,c)}
+/* what is under the finger: the quarter cube c touched and its side d, or a quarter cell on the floor grid */
 function evPick(cx,cy){const T=EV.T,r=ev.getBoundingClientRect();EV.ray.setFromCamera({x:(cx-r.left)/r.width*2-1,y:-((cy-r.top)/r.height)*2+1},EV.cam);
-  if(EV.mesh){const h=EV.ray.intersectObject(EV.mesh,false)[0];if(h){const[x,y,z,d]=EV.mesh.userData.faces[Math.floor(h.faceIndex/2)];return{v:[x,y,z],d}}}
-  const p=new T.Vector3();if(EV.ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),p)){const x=Math.floor(p.x),z=Math.floor(p.z);if(inV(x,0,z))return{ground:[x,0,z]}}
+  if(EV.mesh){const h=EV.ray.intersectObject(EV.mesh,false)[0];if(h){const F=EV.mesh.userData.faces[Math.floor(h.faceIndex/2)],D=DIRS[F[3]],p=[h.point.x,h.point.y,h.point.z];
+    return{c:p.map((q,a)=>clamp(Math.floor(q*4-D[a]*.5),F[a],F[a]+F[4]-1)),d:F[3]}}}
+  const p=new T.Vector3();if(EV.ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),p)){const X=Math.floor(p.x*4),Z=Math.floor(p.z*4);if(X>=0&&Z>=0&&X<QN&&Z<QN)return{ground:[X,0,Z]}}
   return null}
-const addTarget=h=>h?h.ground||[h.v[0]+DIRS[h.d][0],h.v[1]+DIRS[h.d][1],h.v[2]+DIRS[h.d][2]]:null;
+/* the brush is a cube of N quarter voxels (N = 1..4), snapped to a grid of its own size.
+   Pencil: the cube next to the face you touch (or on the floor). Eraser: the cube holding the quarter you touch. */
+const vBrush=()=>ED.vb||4;
+function brushAt(h,erase){if(!h)return null;const N=vBrush();let t;if(erase){if(!h.c)return null;t=h.c}else t=h.ground||h.c.map((q,a)=>q+DIRS[h.d][a]);
+  if(t.some(q=>q<0||q>=QN))return null;return t.map(q=>Math.floor(q/N)*N)}
+const snapOS=m=>({os:1,occ:m.occ.slice(),sub:cloneSub(m.sub)});
+const encSub=S=>[...(S||[])].sort((a,b)=>a[0]-b[0]).map(([v,q])=>v+':'+subHex(q)).join();
+const sameOS=(a,m)=>a.occ.every((v,k)=>v===m.occ[k])&&encSub(a.sub)===encSub(m.sub);
 /* move a piece to the middle of the grid (x and z), keeping it on the floor it stands on */
 function centerVox(m){const b=voxBox(m);if(!b)return m;const dx=Math.floor((VG-b.sx)/2)-b.x0,dz=Math.floor((VG-b.sz)/2)-b.z0;return dx||dz?shiftVox(m,dx,0,dz):m}
-function shiftVox(m,dx,dy,dz){const o=newVox();for(let z=0;z<VG;z++)for(let y=0;y<VG;y++)for(let x=0;x<VG;x++){const v=vi(x,y,z);if(!m.occ[v])continue;const X=x+dx,Y=y+dy,Z=z+dz;if(!inV(X,Y,Z))continue;const w=vi(X,Y,Z);o.occ[w]=1;for(let d=0;d<6;d++)o.tex[d].set(m.tex[d].subarray(v*16,v*16+16),w*16)}return o}
-function voxAct(cx,cy){const h=evPick(cx,cy);if(!h)return;
-  if(EG.mode==='pen'){if(h.v&&EG.added.has(vi(...h.v)))return;const t=addTarget(h);if(!t||!inV(...t))return;const v=vi(...t);if(ED.vox.occ[v])return;ED.vox.occ[v]=1;EG.added.add(v);sfx('pop')}
-  else if(EG.mode==='erase'){if(!h.v)return;ED.vox.occ[vi(...h.v)]=0;sfx('unpop')}
-  voxV++;drawEV()}
-function voxHover(cx,cy){if(!EV)return;const h=ED.tool==='move'?null:evPick(cx,cy),t=ED.tool==='erase'?(h&&h.v):addTarget(h);
-  if(t&&inV(...t)){EV.hov.position.set(t[0]+.5,t[1]+.5,t[2]+.5);EV.hov.material.color.set(ED.tool==='erase'?'#d03a3a':PAL[2]);EV.hov.visible=true}else EV.hov.visible=false;drawEV()}
+function shiftVox(m,dx,dy,dz){const o=newVox();for(let z=0;z<VG;z++)for(let y=0;y<VG;y++)for(let x=0;x<VG;x++){const v=vi(x,y,z);if(!m.occ[v])continue;const X=x+dx,Y=y+dy,Z=z+dz;if(!inV(X,Y,Z))continue;const w=vi(X,Y,Z);o.occ[w]=1;if(m.sub&&m.sub.has(v))o.sub.set(w,m.sub.get(v).slice());for(let d=0;d<6;d++)o.tex[d].set(m.tex[d].subarray(v*16,v*16+16),w*16)}return o}
+function voxAct(cx,cy){const h=evPick(cx,cy);if(!h)return;const N=vBrush(),er=EG.mode==='erase';
+  /* while dragging the pencil, faces of cubes added in this stroke are skipped, so the stroke spreads instead of growing towards you */
+  if(!er&&h.c&&EG.added.has(h.c.join()))return;const o=brushAt(h,er);if(!o)return;let ch=0;
+  for(let c=0;c<N;c++)for(let b=0;b<N;b++)for(let a=0;a<N;a++){const X=o[0]+a,Y=o[1]+b,Z=o[2]+c;if(qSet(ED.vox,X,Y,Z,!er)){ch=1;if(!er)EG.added.add(X+','+Y+','+Z)}}
+  if(!ch)return;sfx(er?'unpop':'pop');voxV++;drawEV()}
+function voxHover(cx,cy){if(!EV)return;const h=ED.tool==='move'||ED.tool==='select'?null:evPick(cx,cy),o=brushAt(h,ED.tool==='erase'),N=vBrush();
+  if(o){EV.hov.scale.setScalar(N/4);EV.hov.position.set((o[0]+N/2)/4,(o[1]+N/2)/4,(o[2]+N/2)/4);EV.hov.material.color.set(ED.tool==='erase'?'#d03a3a':PAL[2]);EV.hov.visible=true}else EV.hov.visible=false;drawEV()}
 /* screen direction of one world step along x, y and z, to turn a drag into voxel steps */
 function axisPx(){const T=EV.T,r=ev.getBoundingClientRect(),o=new T.Vector3(8,4,8).project(EV.cam);return[[1,0,0],[0,1,0],[0,0,1]].map(a=>{const p=new T.Vector3(8+a[0],4+a[1],8+a[2]).project(EV.cam);return[(p.x-o.x)*r.width/2,-(p.y-o.y)*r.height/2]})}
 /* ---------- voxel selection: ED.vsel marks voxels (1 = selected). Moving lifts them into ED.vfl, a floating part over what was under it,
    kept until something else changes the piece. Paste makes a floating part too, so you can slide the copy off the original. ---------- */
-const vMerge=(base,part)=>{const o=cloneVox(base);for(let v=0;v<VN;v++)if(part.occ[v]){o.occ[v]=1;for(let d=0;d<6;d++)o.tex[d].set(part.tex[d].subarray(v*16,v*16+16),v*16)}return o};
-const vPick=(m,S)=>{const o=newVox();for(let v=0;v<VN;v++)if(S[v]&&m.occ[v]){o.occ[v]=1;for(let d=0;d<6;d++)o.tex[d].set(m.tex[d].subarray(v*16,v*16+16),v*16)}return o};
+const vMerge=(base,part)=>{const o=cloneVox(base);for(let v=0;v<VN;v++)if(part.occ[v]){o.occ[v]=1;if(part.sub&&part.sub.has(v))o.sub.set(v,part.sub.get(v).slice());else o.sub.delete(v);for(let d=0;d<6;d++)o.tex[d].set(part.tex[d].subarray(v*16,v*16+16),v*16)}return o};
+const vPick=(m,S)=>{const o=newVox();for(let v=0;v<VN;v++)if(S[v]&&m.occ[v]){o.occ[v]=1;if(m.sub&&m.sub.has(v))o.sub.set(v,m.sub.get(v).slice());for(let d=0;d<6;d++)o.tex[d].set(m.tex[d].subarray(v*16,v*16+16),v*16)}return o};
 function curVSel(){const f=ED.vfl;if(f&&ED.vox!==f.out){ED.vfl=null;ED.vsel=null}if(ED.vfl){const p=shiftVox(ED.vfl.part,...ED.vfl.off);return p.occ}return ED.vsel}
 function vflDrop(){const S=curVSel();if(ED.vfl){ED.vsel=S?S.slice():null;ED.vfl=null}}
 function vselClear(){ED.vfl=null;ED.vsel=null;voxV++;drawEV()}
-function vLift(){if(ED.vfl&&ED.vox===ED.vfl.out)return ED.vfl;const S=ED.vsel,base=cloneVox(ED.vox);for(let v=0;v<VN;v++)if(S[v])base.occ[v]=0;
+function vLift(){if(ED.vfl&&ED.vox===ED.vfl.out)return ED.vfl;const S=ED.vsel,base=cloneVox(ED.vox);for(let v=0;v<VN;v++)if(S[v]){base.occ[v]=0;base.sub.delete(v)}
   return ED.vfl={base,part:vPick(ED.vox,S),off:[0,0,0],out:ED.vox}}
 let vselR=null;
 function vselBox(x0,y0,x1,y1){if(!vselR){vselR=document.createElement('div');vselR.id='vselR';document.body.appendChild(vselR)}
@@ -1769,10 +1809,10 @@ function voxPushUndo(e){ED.undo.push([e]);if(ED.undo.length>60)ED.undo.shift();E
 const EP=new Map();let EG=null;
 const epA=()=>[...EP.values()],epDist=()=>{const a=epA();return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1},epAng=()=>{const a=epA();return Math.atan2(a[1].y-a[0].y,a[1].x-a[0].x)},epMid=()=>{const a=epA();return[(a[0].x+a[1].x)/2,(a[0].y+a[1].y)/2]};
 function endVox(){const g=EG;EG=null;if(!g)return;
-  if(g.mode==='pen'||g.mode==='erase'){const a=ED.vox.occ;if(a.some((v,k)=>v!==g.before[k]))voxPushUndo({vox:1,b:g.before,a:a.slice()})}
+  if(g.mode==='pen'||g.mode==='erase'){if(!sameOS(g.before,ED.vox))voxPushUndo({vox:1,b:g.before,a:snapOS(ED.vox)})}
   else if(g.mode==='move'&&(g.s[0]||g.s[1]||g.s[2]))voxPushUndo({vox:1,b:g.snap,a:cloneVox(ED.vox)})}
 ev.addEventListener('pointerdown',e=>{e.preventDefault();penSeen(e);if(fingerOnly(e)&&penIn(EP))return;if(PEN.on&&e.pointerType==='pen'&&EP.size){EP.clear();EG=null}ev.setPointerCapture(e.pointerId);closeDrops();EP.set(e.pointerId,{x:e.clientX,y:e.clientY,pen:e.pointerType==='pen'});if(!EV)return;
-  if(EP.size===2){if(EG&&EG.mode!=='pinch'){if(EG.mode==='move'||performance.now()-EG.t0>250)endVox();else{if(EG.before){ED.vox.occ=EG.before;voxV++}EG=null}}
+  if(EP.size===2){if(EG&&EG.mode!=='pinch'){if(EG.mode==='move'||performance.now()-EG.t0>250)endVox();else{if(EG.before){voxApply(EG.before);voxV++}EG=null}}
     EG={mode:'pinch',t0:performance.now(),d0:epDist(),a0:epAng(),z0:EVC.zoom,az0:EVC.az,el0:EVC.el,m0:epMid(),mv:0};return}
   if(EP.size>2)return;
   /* like the 2D editor: one finger (or the pencil) draws, two fingers turn and zoom. Mouse: right-drag turns, middle-drag or Space slides.
@@ -1781,7 +1821,7 @@ ev.addEventListener('pointerdown',e=>{e.preventDefault();penSeen(e);if(fingerOnl
   if((e.pointerType==='mouse'&&e.button!==0)||fingerOnly(e)){EG={mode:'orbit',lx:e.clientX,ly:e.clientY};return}
   if(ED.tool==='move'){const f=curVSel()?vLift():null;EG={mode:'move',t0:performance.now(),x0:e.clientX,y0:e.clientY,snap:cloneVox(ED.vox),f,o0:f&&f.off.slice(),box:f?voxBox(shiftVox(f.part,...f.off)):voxBox(ED.vox),ax:axisPx(),s:[0,0,0]};return}
   if(ED.tool==='select'){EG={mode:'vsel',t0:performance.now(),x0:e.clientX,y0:e.clientY};vselBox(e.clientX,e.clientY,e.clientX,e.clientY);return}
-  if(ED.tool==='pen'||ED.tool==='erase'){vflDrop();EG={mode:ED.tool,t0:performance.now(),before:ED.vox.occ.slice(),added:new Set()};voxAct(e.clientX,e.clientY);return}
+  if(ED.tool==='pen'||ED.tool==='erase'){vflDrop();EG={mode:ED.tool,t0:performance.now(),before:snapOS(ED.vox),added:new Set()};voxAct(e.clientX,e.clientY);return}
   EG={mode:'orbit',lx:e.clientX,ly:e.clientY}});
 ev.addEventListener('pointermove',e=>{const q=EP.get(e.pointerId);if(q){q.x=e.clientX;q.y=e.clientY}
   if(!EG){if(e.pointerType==='mouse')voxHover(e.clientX,e.clientY);return}
@@ -1798,7 +1838,7 @@ ev.addEventListener('pointermove',e=>{const q=EP.get(e.pointerId);if(q){q.x=e.cl
 function evEnd(e){if(!EP.has(e.pointerId))return;EP.delete(e.pointerId);if(!EG)return;
   if(EG.mode==='pinch'){if(EP.size)return;const g=EG;EG=null;if(e.type!=='pointercancel'&&performance.now()-g.t0<300&&g.mv<14)undo();return}
   if(EG.mode==='vsel'){const g=EG;EG=null;if(e.type!=='pointercancel')vselEnd(g,e.clientX,e.clientY);return}
-  if(e.type==='pointercancel'&&EG.before&&EG.mode!=='move'){ED.vox.occ=EG.before;voxV++;EG=null;drawEV();return}
+  if(e.type==='pointercancel'&&EG.before&&EG.mode!=='move'){voxApply(EG.before);voxV++;EG=null;drawEV();return}
   endVox();drawEV()}
 ev.addEventListener('pointerup',evEnd);ev.addEventListener('pointercancel',evEnd);
 ev.addEventListener('pointerleave',()=>{if(EV&&!EG){EV.hov.visible=false;drawEV()}});
@@ -1908,7 +1948,7 @@ function renderActions(){
   const on=$('#eOnion');if(on)on.addEventListener('change',e=>{ED.onion=e.target.checked;drawEd()});
   const pn=$('#ePen');if(pn)pn.addEventListener('change',e=>{PEN.on=e.target.checked;savePen();flash(PEN.on?'Pencil mode on':'Pencil mode off: fingers draw too')})}
 $('#depthIn').addEventListener('input',e=>setDepth(+e.target.value));
-$('#penSize').addEventListener('input',e=>{const v=+e.target.value;if(ED.tool==='erase')ED.era=v;else ED.pen=v;$('#penVal').textContent=v+'px'});
+$('#penSize').addEventListener('input',e=>{const v=+e.target.value;if(isVox()){ED.vb=v;$('#penVal').textContent=QL[v];return}if(ED.tool==='erase')ED.era=v;else ED.pen=v;$('#penVal').textContent=v+'px'});
 /* ---------- colour tools (Actions): replace one colour, match another model's colours, turn the hue of every colour ----------
    They work on the whole model: every stage and layer of a habitling, every face of a 3D piece. Each one is a single undo step. */
 const CT={t:null,from:null,to:null};
