@@ -1138,6 +1138,10 @@ function habObj(h){let o=R3.habs.get(h.id);if(o)return o;const T=THREE;
   const sh=new T.Mesh(new T.CircleGeometry(1,20).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.32,depthWrite:false}));
   const fm=new T.MeshBasicMaterial({map:texOf(foodCanvas()),alphaTest:.5,side:T.DoubleSide});fm.userData.base=1;tintMat(fm);const food=new T.Mesh(new T.PlaneGeometry(5/PXU,5/PXU),fm);
   R3.sc.add(mesh,sh,food);o={mesh,sh,food};R3.habs.set(h.id,o);return o}
+/* the rows of a sprite frame that hold the body: b0 empty rows under it, bh rows tall (for half-in-the-water swimming) */
+const BODY=new WeakMap();function bodyOf(cv){let o=BODY.get(cv);if(o)return o;const w=cv.width,h=cv.height,d=cv.getContext('2d').getImageData(0,0,w,h).data;let top=h,bot=-1;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]){top=Math.min(top,y);bot=Math.max(bot,y);break}
+  o=bot<0?{b0:0,bh:h}:{b0:h-1-bot,bh:bot-top+1};BODY.set(cv,o);return o}
 const isFurn=it=>!isBuild(it.cat);
 function drawHouse(dt,night){if(!R3)return;const now=Date.now();hatchDue(now);
   const tn=night?TINT.night:TINT.day;if(R3.tint!==tn){R3.tint=tintNow=tn;R3.sc.traverse(o=>{if(o.material&&o.material.userData.base)tintMat(o.material)})}
@@ -1157,11 +1161,12 @@ function drawHouse(dt,night){if(!R3)return;const now=Date.now();hatchDue(now);
     if(a.mx!=null){const s=a.mx*ca-a.my*sa;if(Math.abs(s)>.05)a.sdir=s<0?-1:1}
     const sp=habFr(h),x=a.x/PXU,z=a.y/PXU;o.mesh.scale.set(sp.w/PXU*K*(a.sdir||1),sp.h/PXU*K,1);/* swimming: half under the water line, bobbing gently */
     /* swimming keeps the habitling inside its tub: the sprite always faces you, so its width reaches along the view's sideways
-       direction; it is kept within the tub's inside (shrunk to fit if the tub is narrower) and never sinks below the tub's floor */
+       direction; it is kept within the tub's inside (shrunk to fit if the tub is narrower). The water is the surface inside the tub:
+       the middle of the body sits on it, so the lower half is hidden by the water and the tub, bobbing gently */
     let px=x,pz=z,py=a.h-(a.st==='swim'?sp.h/PXU*K*.45+Math.sin(now/380+a.ph)*.12:0);
     if(a.st==='swim'&&a.bath){const B=a.bath,hw=sp.w/PXU*K/2,ex=Math.abs(ca)*hw+.05,ez=Math.abs(sa)*hw+.05,f=Math.min(1,(B.x1-B.x0)/(2*ex),(B.z1-B.z0)/(2*ez));
       const fx=ex*f,fz=ez*f;px=B.x1-B.x0<=2*fx?(B.x0+B.x1)/2:clamp(x,B.x0+fx,B.x1-fx);pz=B.z1-B.z0<=2*fz?(B.z0+B.z1)/2:clamp(z,B.z0+fz,B.z1-fz);
-      py=Math.max(B.top-sp.h/PXU*K*.45,B.fl)+(Math.sin(now/380+a.ph)+1)*.08;if(f<1)o.mesh.scale.multiplyScalar(f)}
+      const bd=bodyOf(cv);py=B.fl-(bd.b0+bd.bh/2)/PXU*K*f+Math.sin(now/380+a.ph)*.08;if(f<1)o.mesh.scale.multiplyScalar(f)}
     o.mesh.position.set(px,py,pz);o.mesh.rotation.y=CAM.az;
     const w=h.stage===0?7:Math.max(5,Math.round(sp.w*.6));o.sh.scale.setScalar(w/2/PXU*K);o.sh.position.set(x,a.h+FLAT_TOP+.03,z);o.sh.visible=!build&&a.st!=='swim';
     o.food.visible=a.eat>1.2;if(o.food.visible){o.food.scale.setScalar(K);o.food.position.set(x+ca*(a.sdir||1)*1.6*K,a.h+sp.h/PXU*.75*K,z-sa*(a.sdir||1)*1.6*K);o.food.rotation.y=CAM.az}}
