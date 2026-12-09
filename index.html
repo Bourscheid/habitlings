@@ -1158,7 +1158,7 @@ const BODY=new WeakMap();function bodyOf(cv){let o=BODY.get(cv);if(o)return o;co
    Its light enters only through the openings of windows in the room walls: every surface works out whether the line from it to the sun
    passes through an opening, and a depth picture taken from the sun (redrawn only when the house or the sun moves) tells whether furniture,
    a partition or the window's own frame and bars are in the way. Lit surfaces glow warm; the rest of the room dims a little by day.
-   Behind each opening a sky panel shows the time of day, and dust drifts in the beams. */
+   Through each opening the sky behind the house shows, and dust drifts in the beams. */
 const SUNU={uSunK:{value:0},uSunL:{value:null},uSunC:{value:null},uDim:{value:1},uNW:{value:0},uWO:{value:[]},uWU:{value:[]},uWV:{value:[]},uSD:{value:null},uSM:{value:null}},SUN_MAX=8;
 const SUN_PARS=`uniform float uSunK,uDim;uniform vec3 uSunL,uSunC;uniform int uNW;uniform vec3 uWO[${SUN_MAX}],uWU[${SUN_MAX}],uWV[${SUN_MAX}];uniform sampler2D uSD;uniform mat4 uSM;varying vec3 vSunW;
 float sunLit(bool face){if(uSunK<=0.)return 0.;bool inW=false;for(int i=0;i<${SUN_MAX};i++){if(i>=uNW)break;vec3 N=cross(uWU[i],uWV[i]);float dn=dot(uSunL,N);if(abs(dn)<1e-4)continue;
@@ -1175,24 +1175,47 @@ function dustHook(sh){Object.assign(sh.uniforms,SUNU);
 const mix3=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 function sunAt(){const d=new Date(),h=window.__sunH!=null?window.__sunH:d.getHours()+d.getMinutes()/60,t=clamp((h-7)/14,0,1);
   const k=clamp(Math.min((h-7)/1.2,(21-h)/1.2),0,1),az=(t-.5)*3.4,el=Math.max(.14,Math.sin(Math.PI*t)*1.0),w=Math.pow(Math.sin(Math.PI*t),.6);
-  return{k,L:[Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el)],C:[1,.6+.32*w,.36+.42*w],sky:mix3([.11,.14,.3],mix3([.98,.62,.42],[.62,.82,.98],w),k)}}
+  /* the moon follows the same path through the night, 21:00 to 7:00 */
+  const mt=((h-21+24)%24)/10,maz=(mt-.5)*3.4,mel=Math.max(.14,Math.sin(Math.PI*clamp(mt,0,1))*.9);
+  return{k,L:[Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el)],M:[Math.sin(maz)*Math.cos(mel),Math.sin(mel),-Math.cos(maz)*Math.cos(mel)],C:[1,.6+.32*w,.36+.42*w],
+    sky:mix3([.11,.14,.3],mix3([.98,.62,.42],[.62,.82,.98],w),k),top:mix3([.03,.05,.14],mix3([.36,.32,.62],[.27,.5,.9],w),k)}}
+/* the sky behind the house: a pixel panorama that turns with the room (the camera is orthographic, so each pixel is given its own
+   direction as if seen through a wide lens looking slightly up): gradient, sun, moon, stars, and a darker band below the horizon */
+const SKY_FS=`uniform vec3 uTop,uHor,uL,uM,uC,uF,uU,uR;uniform float uK,uPx,uTan,uAsp;uniform vec2 uRes;
+float hs(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+void main(){vec2 fc=(floor(gl_FragCoord.xy/uPx)+.5)*uPx,n=fc/uRes*2.-1.;vec3 d=normalize(uF+uR*n.x*uTan*uAsp+uU*n.y*uTan);
+  float y=d.y;vec3 c=mix(uHor,uTop,pow(clamp(y,0.,1.),.6));
+  if(y<0.)c=mix(uHor*.72,uHor*.45,clamp(-y*3.,0.,1.));
+  else{float night=1.-uK;
+    if(night>0.){float th=atan(d.z,d.x),ph=asin(y);vec2 g=vec2(th*70.,ph*70.),cl=floor(g);float r=hs(cl);
+      if(r>.975&&length(fract(g)-.5)<.32)c=mix(c,vec3(.95,.95,1.),night*smoothstep(0.,.25,y)*(.55+.45*hs(cl+7.)));}
+    float a=acos(clamp(dot(d,uL),-1.,1.));if(uK>0.){c+=uC*exp(-a*7.)*.25*uK;if(a<.045)c=mix(c,mix(uC,vec3(1.,.98,.9),.6),uK);}
+    vec3 m1=normalize(cross(uM,vec3(0.,1.,0.))),m2=cross(m1,uM);vec3 q=d-uM*dot(d,uM);vec2 mp=vec2(dot(q,m1),dot(q,m2));
+    if(night>0.&&dot(d,uM)>0.){c+=vec3(.5,.55,.7)*exp(-length(mp)*14.)*.18*night;if(length(mp)<.04&&length(mp-vec2(.019,.008))>.035)c=mix(c,vec3(.93,.93,.84),night);}}
+  gl_FragColor=vec4(c,1.);}`;
+function skyFrame(sn){const T=THREE,R=R3;if(!R.skyBg){const m=new T.ShaderMaterial({depthTest:false,depthWrite:false,
+      uniforms:Object.fromEntries(['uTop','uHor','uL','uM','uC','uF','uU','uR'].map(n=>[n,{value:new T.Vector3()}]).concat([['uK',{value:0}],['uPx',{value:3}],['uTan',{value:1.1}],['uAsp',{value:1}],['uRes',{value:new T.Vector2(1,1)}]])),
+      vertexShader:'void main(){gl_Position=vec4(position.xy,1.,1.);}',fragmentShader:SKY_FS});
+    R.skyBg=new T.Mesh(new T.PlaneGeometry(2,2),m);R.skyBg.frustumCulled=false;R.skyBg.renderOrder=-1e9;R.skyBg.userData={noSun:1,noShadow:1};R.sc.add(R.skyBg)}
+  const u=R.skyBg.material.uniforms,V=T.Vector3,pr=R.r.getPixelRatio(),w=hc.width,h=hc.height;
+  /* look along the camera's heading, tilted a little up so the horizon sits low on the screen */
+  const fh=new V(-Math.sin(CAM.az),0,-Math.cos(CAM.az)),p=.32,F=fh.clone().multiplyScalar(Math.cos(p)).add(new V(0,Math.sin(p),0)),U=fh.clone().multiplyScalar(-Math.sin(p)).add(new V(0,Math.cos(p),0));
+  u.uF.value.copy(F);u.uU.value.copy(U);u.uR.value.crossVectors(F,U);u.uRes.value.set(w,h);u.uAsp.value=w/h;u.uPx.value=Math.max(2,Math.round(3*pr));u.uTan.value=w<h?.9:.75;
+  u.uTop.value.set(...sn.top);u.uHor.value.set(...sn.sky);u.uL.value.set(...sn.L);u.uM.value.set(...sn.M);u.uC.value.set(...sn.C);u.uK.value=sn.k}
+
 /* the openings of windows in the room walls, in world space: corner O, along-the-wall U, up V */
 function sunWindows(){const out=[];for(const it of DEC().items){if(!it.wall||it.mt||it.cat!=='windows'||out.length>=SUN_MAX)continue;const b=boxOf(it);if(!b)continue;const k=it.wl,a=it.u-b.sx/2;
   out.push({k,it,O:k%2?[k===1?ROOM.W:0,it.y,a]:[a,it.y,k===0?0:ROOM.D],U:k%2?[0,0,b.sx]:[b.sx,0,0],V:[0,b.sy,0]})}return out}
 function sunFrame(dt,now){const T=THREE,R=R3,sn=sunAt();if(!R.sunV){R.sunV=1;SUNU.uSunL.value=new T.Vector3();SUNU.uSunC.value=new T.Vector3();SUNU.uSM.value=new T.Matrix4();
     for(const n of['uWO','uWU','uWV'])SUNU[n].value=Array.from({length:SUN_MAX},()=>new T.Vector3());
     const rt=new T.WebGLRenderTarget(1024,1024);rt.depthTexture=new T.DepthTexture(1024,1024);SUNU.uSD.value=rt.depthTexture;
-    R.sunS={rt,cam:new T.OrthographicCamera(-34,34,34,-34,1,240),dm:new Map(),key:''};R.sky=new Map();
+    R.sunS={rt,cam:new T.OrthographicCamera(-34,34,34,-34,1,240),dm:new Map(),key:''};
     const N=240,g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(N*3),3));g.setAttribute('color',new T.BufferAttribute(new Float32Array(N*3),3));
     R.dust=new T.Points(g,new T.PointsMaterial({size:2.5,sizeAttenuation:false,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));R.dust.frustumCulled=false;R.dust.userData.noSun=1;R.dust.material.onBeforeCompile=dustHook;R.dust.material.customProgramCacheKey=()=>'dust';R.sc.add(R.dust);
     R.dustP=Array.from({length:N},()=>({a:Math.random(),b:Math.random(),t:Math.random(),va:(Math.random()-.5)*.02,vb:(Math.random()-.5)*.02,vt:(Math.random()-.5)*.03,ph:Math.random()*6.28}))}
   const W=sunWindows(),K=W.length?sn.k:0;SUNU.uSunK.value=K*.62;SUNU.uDim.value=1-.13*K;SUNU.uSunL.value.set(...sn.L);SUNU.uSunC.value.set(...sn.C);SUNU.uNW.value=W.length;
   W.forEach((w,i)=>{SUNU.uWO.value[i].set(...w.O);SUNU.uWU.value[i].set(...w.U);SUNU.uWV.value[i].set(...w.V)});
-  /* sky panels just outside each opening */
-  const ids=new Set(W.map(w=>w.it.id));for(const[id,m]of R.sky)if(!ids.has(id)){R.sc.remove(m);m.geometry.dispose();m.material.dispose();R.sky.delete(id)}
-  for(const w of W){let m=R.sky.get(w.it.id);const sx=Math.hypot(...w.U),sy=w.V[1],key=sx+'x'+sy;if(m&&m.userData.key!==key){R.sc.remove(m);m.geometry.dispose();m.material.dispose();m=null}
-    if(!m){m=new T.Mesh(new T.PlaneGeometry(sx+.3,sy+.3),new T.MeshBasicMaterial({side:T.DoubleSide}));m.userData={key,noSun:1,noShadow:1};R.sc.add(m);R.sky.set(w.it.id,m)}
-    const n=[[0,0,-1],[1,0,0],[0,0,1],[-1,0,0]][w.k],c=[0,1,2].map(a=>w.O[a]+w.U[a]/2+w.V[a]/2+n[a]*.9);m.position.set(...c);m.rotation.set(0,w.k%2?Math.PI/2:0,0);m.material.color.setRGB(...sn.sky);m.visible=wallShown(w.k)}
+  skyFrame(sn);
   /* every house material learns the sunlight once */
   R.sc.traverse(o=>{const m=o.material;if(!o.isMesh||!m||Array.isArray(m)||m.userData.sun||o.userData.noSun)return;m.userData.sun=1;m.onBeforeCompile=sunHook;m.customProgramCacheKey=()=>'sun';m.needsUpdate=true});
   /* the depth picture from the sun: only when the house or the sun moved */
@@ -1209,7 +1232,7 @@ function sunFrame(dt,now){const T=THREE,R=R3,sn=sunAt();if(!R.sunV){R.sunV=1;SUN
   const P=R.dust.geometry.attributes.position,Cc=R.dust.geometry.attributes.color,L=sn.L;R.dust.visible=K>0&&W.length>0;
   if(R.dust.visible)R.dustP.forEach((q,i)=>{const w=W[i%W.length];q.a=(q.a+q.va*dt+1)%1;q.b=(q.b+q.vb*dt+1)%1;q.t=(q.t+q.vt*dt+1)%1;
     const base=[0,1,2].map(a=>w.O[a]+w.U[a]*q.a+w.V[a]*q.b),tmax=Math.min(L[1]>.02?base[1]/L[1]:14,14),tt=q.t*tmax;
-    P.setXYZ(i,base[0]-L[0]*tt,base[1]-L[1]*tt,base[2]-L[2]*tt);const f=K*(.35+.35*Math.sin(now/700+q.ph))*Math.min(1,q.t*6,(1-q.t)*6);Cc.setXYZ(i,sn.C[0]*f,sn.C[1]*f,sn.C[2]*f)});
+    const X=base[0]-L[0]*tt,Y=base[1]-L[1]*tt,Z=base[2]-L[2]*tt;P.setXYZ(i,X,Y,Z);const f=(X>0&&X<ROOM.W&&Z>0&&Z<ROOM.D&&Y>0&&Y<ROOM.H?K:0)*(.35+.35*Math.sin(now/700+q.ph))*Math.min(1,q.t*6,(1-q.t)*6);Cc.setXYZ(i,sn.C[0]*f,sn.C[1]*f,sn.C[2]*f)});
   P.needsUpdate=true;Cc.needsUpdate=true}
 const isFurn=it=>!isBuild(it.cat);
 /* doors and windows open the wall they hang on and sit centred in it */
