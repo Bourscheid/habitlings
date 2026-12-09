@@ -2039,8 +2039,8 @@ function drawEV(){if(!EV||!isVox()||document.body.dataset.view!=='editor')return
   const d=100,X=8+EVC.tx,Y=4+EVC.ty,Z=8+EVC.tz;c.position.set(X+d*Math.cos(EVC.el)*Math.sin(EVC.az),Y+d*Math.sin(EVC.el),Z+d*Math.cos(EVC.el)*Math.cos(EVC.az));c.lookAt(X,Y,Z);
   EV.r.render(EV.sc,c)}
 /* what is under the finger: the quarter cube c touched and its side d, or a quarter cell on the floor grid */
-function evPick(cx,cy){const T=EV.T,r=ev.getBoundingClientRect();EV.ray.setFromCamera({x:(cx-r.left)/r.width*2-1,y:-((cy-r.top)/r.height)*2+1},EV.cam);
-  if(EV.mesh){const h=EV.ray.intersectObject(EV.mesh,false)[0];if(h){const F=EV.mesh.userData.faces[Math.floor(h.faceIndex/2)],D=DIRS[F[3]],p=[h.point.x,h.point.y,h.point.z];
+function evPick(cx,cy,mesh=EV.mesh){const T=EV.T,r=ev.getBoundingClientRect();EV.ray.setFromCamera({x:(cx-r.left)/r.width*2-1,y:-((cy-r.top)/r.height)*2+1},EV.cam);
+  if(mesh){const h=EV.ray.intersectObject(mesh,false)[0];if(h){const F=mesh.userData.faces[Math.floor(h.faceIndex/2)],D=DIRS[F[3]],p=[h.point.x,h.point.y,h.point.z];
     return{c:p.map((q,a)=>clamp(Math.floor(q*4-D[a]*.5),F[a],F[a]+F[4]-1)),d:F[3]}}}
   const p=new T.Vector3();if(EV.ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),p)){const X=Math.floor(p.x*4),Z=Math.floor(p.z*4);if(X>=0&&Z>=0&&X<QN&&Z<QN)return{ground:[X,0,Z]}}
   return null}
@@ -2055,12 +2055,13 @@ const sameOS=(a,m)=>a.occ.every((v,k)=>v===m.occ[k])&&encSub(a.sub)===encSub(m.s
 /* move a piece to the middle of the grid (x and z), keeping it on the floor it stands on */
 function centerVox(m){const b=voxBox(m);if(!b)return m;const dx=Math.floor((VG-b.sx)/2)-b.x0,dz=Math.floor((VG-b.sz)/2)-b.z0;return dx||dz?shiftVox(m,dx,0,dz):m}
 function shiftVox(m,dx,dy,dz){const o=newVox();for(let z=0;z<VG;z++)for(let y=0;y<VG;y++)for(let x=0;x<VG;x++){const v=vi(x,y,z);if(!m.occ[v])continue;const X=x+dx,Y=y+dy,Z=z+dz;if(!inV(X,Y,Z))continue;const w=vi(X,Y,Z);o.occ[w]=1;if(m.sub&&m.sub.has(v))o.sub.set(w,m.sub.get(v).slice());for(let d=0;d<6;d++)o.tex[d].set(m.tex[d].subarray(v*16,v*16+16),w*16)}return o}
-function voxAct(cx,cy){const h=evPick(cx,cy);if(!h)return;const N=vBrush(),er=EG.mode==='erase';
+/* the eraser aims at the piece as it was when the stroke began: a tap removes one cube, a drag clears what it passes over without digging deeper */
+function voxAct(cx,cy){const er=EG.mode==='erase',h=evPick(cx,cy,er?EG.pm:EV.mesh);if(!h)return;const N=vBrush();
   /* while dragging the pencil, faces of cubes added in this stroke are skipped, so the stroke spreads instead of growing towards you */
   if(!er&&h.c&&EG.added.has(h.c.join()))return;const o=brushAt(h,er);if(!o)return;let ch=0;
   for(let c=0;c<N;c++)for(let b=0;b<N;b++)for(let a=0;a<N;a++){const X=o[0]+a,Y=o[1]+b,Z=o[2]+c;if(qSet(ED.vox,X,Y,Z,!er)){ch=1;if(!er)EG.added.add(X+','+Y+','+Z)}}
   if(!ch)return;sfx(er?'unpop':'pop');voxV++;drawEV()}
-function voxHover(cx,cy){if(!EV)return;const h=ED.tool==='move'||ED.tool==='select'?null:evPick(cx,cy),o=brushAt(h,ED.tool==='erase'),N=vBrush();
+function voxHover(cx,cy){if(!EV)return;const h=ED.tool==='move'||ED.tool==='select'?null:evPick(cx,cy,EG&&EG.pm||EV.mesh),o=brushAt(h,ED.tool==='erase'),N=vBrush();
   if(o){EV.hov.scale.setScalar(N/4);EV.hov.position.set((o[0]+N/2)/4,(o[1]+N/2)/4,(o[2]+N/2)/4);EV.hov.material.color.set(ED.tool==='erase'?'#d03a3a':PAL[2]);EV.hov.visible=true}else EV.hov.visible=false;drawEV()}
 /* screen direction of one world step along x, y and z, to turn a drag into voxel steps */
 function axisPx(){const T=EV.T,r=ev.getBoundingClientRect(),o=new T.Vector3(8,4,8).project(EV.cam);return[[1,0,0],[0,1,0],[0,0,1]].map(a=>{const p=new T.Vector3(8+a[0],4+a[1],8+a[2]).project(EV.cam);return[(p.x-o.x)*r.width/2,-(p.y-o.y)*r.height/2]})}
@@ -2101,7 +2102,7 @@ ev.addEventListener('pointerdown',e=>{e.preventDefault();penSeen(e);if(fingerOnl
   if((e.pointerType==='mouse'&&e.button!==0)||fingerOnly(e)){EG={mode:'orbit',lx:e.clientX,ly:e.clientY};return}
   if(ED.tool==='move'){const f=curVSel()?vLift():null;EG={mode:'move',t0:performance.now(),x0:e.clientX,y0:e.clientY,snap:cloneVox(ED.vox),f,o0:f&&f.off.slice(),box:f?voxBox(shiftVox(f.part,...f.off)):voxBox(ED.vox),ax:axisPx(),s:[0,0,0]};return}
   if(ED.tool==='select'){EG={mode:'vsel',t0:performance.now(),x0:e.clientX,y0:e.clientY};vselBox(e.clientX,e.clientY,e.clientX,e.clientY);return}
-  if(ED.tool==='pen'||ED.tool==='erase'){vflDrop();EG={mode:ED.tool,t0:performance.now(),before:snapOS(ED.vox),added:new Set()};voxAct(e.clientX,e.clientY);return}
+  if(ED.tool==='pen'||ED.tool==='erase'){vflDrop();EG={mode:ED.tool,t0:performance.now(),before:snapOS(ED.vox),added:new Set(),pm:ED.tool==='erase'?EV.mesh:null};voxAct(e.clientX,e.clientY);return}
   EG={mode:'orbit',lx:e.clientX,ly:e.clientY}});
 ev.addEventListener('pointermove',e=>{const q=EP.get(e.pointerId);if(q){q.x=e.clientX;q.y=e.clientY}
   if(!EG){if(e.pointerType==='mouse')voxHover(e.clientX,e.clientY);return}
