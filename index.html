@@ -534,10 +534,10 @@ const newVox=()=>({occ:new Uint8Array(VN),tex:DIRS.map(()=>new Uint8Array(VN*16)
 const cloneSub=s=>new Map([...(s||new Map())].map(([k,v])=>[k,v.slice()]));
 const cloneVox=m=>({occ:m.occ.slice(),tex:m.tex.map(t=>t.slice()),sub:cloneSub(m.sub)});
 const QI=(a,b,c)=>a+4*(b+4*c),QN=VG*4;
-/* is the quarter cube at X,Y,Z (0..63) filled? */
+/* is the quarter cube at X,Y,Z (0..63) filled? A voxel that gets its first quarter starts unpainted. */
 function qOcc(m,X,Y,Z){if(X<0||Y<0||Z<0||X>=QN||Y>=QN||Z>=QN)return 0;const v=vi(X>>2,Y>>2,Z>>2);if(!m.occ[v])return 0;const s=m.sub&&m.sub.get(v);return s?s[QI(X&3,Y&3,Z&3)]:1}
 function qSet(m,X,Y,Z,on){if(X<0||Y<0||Z<0||X>=QN||Y>=QN||Z>=QN)return false;const v=vi(X>>2,Y>>2,Z>>2),i=QI(X&3,Y&3,Z&3),S=m.sub||(m.sub=new Map());let s=S.get(v);
-  if(on){if(!m.occ[v]){m.occ[v]=1;s=new Uint8Array(64);s[i]=1;S.set(v,s);return true}if(!s||s[i])return false;s[i]=1;if(s.every(Boolean))S.delete(v);return true}
+  if(on){if(!m.occ[v]){m.occ[v]=1;for(const t of m.tex)t.fill(0,v*16,v*16+16);s=new Uint8Array(64);s[i]=1;S.set(v,s);return true}if(!s||s[i])return false;s[i]=1;if(s.every(Boolean))S.delete(v);return true}
   if(!m.occ[v])return false;if(!s){s=new Uint8Array(64).fill(1);S.set(v,s)}if(!s[i])return false;s[i]=0;if(!s.some(Boolean)){m.occ[v]=0;S.delete(v)}return true}
 /* the face pixel (pu,pv) that the quarter cube (a,b,c) inside its voxel shows on side d */
 function qPix(d,q){const U=FU[d],V=FV[d],au=U[0]?0:U[1]?1:2,av=V[0]?0:V[1]?1:2;return[U[au]>0?q[au]:3-q[au],V[av]>0?q[av]:3-q[av]]}
@@ -896,7 +896,7 @@ function voxMesh(m,ghost){const T=THREE,faces=[],sub=m.sub||new Map();
       const an=D[0]?0:D[1]?1:2,edge=D[an]>0?3:0,q=[0,0,0];
       for(let k=0;k<64;k++){q[0]=k&3;q[1]=(k>>2)&3;q[2]=k>>4;if(s?!s[k]:q[an]!==edge)continue;
         const X=x*4+q[0],Y=y*4+q[1],Z=z*4+q[2];if(qOcc(m,X+D[0],Y+D[1],Z+D[2]))continue;
-        const[pu,pv]=qPix(d,q),val=m.tex[d][v*16+pv*4+pu];if(!val&&!ghost)continue;faces.push([X,Y,Z,d,1,v,val||-1])}}}
+        const[pu,pv]=qPix(d,q),val=m.tex[d][v*16+pv*4+pu];if(!val&&!ghost)continue;faces.push([X,Y,Z,d,1,v,val||(pu===0||pv===0?-2:-1)])}}}
   if(!faces.length)return null;
   /* atlas: one tile per whole face, one per colour for quarter faces. Each tile has a 1-pixel border repeating its edge,
      so the smooth pixel filter never picks up a neighbour's colour */
@@ -905,7 +905,7 @@ function voxMesh(m,ghost){const T=THREE,faces=[],sub=m.sub||new Map();
   const cx=cv.getContext('2d'),im=cx.createImageData(aw,ah),D=im.data,nf=faces.length,pos=new Float32Array(nf*18),uv=new Float32Array(nf*12),col=new Float32Array(nf*18),done=new Set();
   faces.forEach((F,i)=>{const[X,Y,Z,d,sz,v,cl,ti]=F,ax=(ti%cols)*TS+1,ay=Math.floor(ti/cols)*TS+1,t=m.tex[d];
     if(!done.has(ti)){done.add(ti);for(let gv=-1;gv<=VP;gv++)for(let gu=-1;gu<=VP;gu++){const pu=Math.min(VP-1,Math.max(0,gu)),pv=Math.min(VP-1,Math.max(0,gv)),val=sz===4?t[v*16+pv*VP+pu]:Math.max(cl,0),o=((ay+gv)*aw+ax+gu)*4;let q=RGB[val];
-      if(!val&&ghost)q=sz===4&&(pu===0||pv===0)?[86,110,136]:[58,78,100];if(q){D[o]=q[0];D[o+1]=q[1];D[o+2]=q[2];D[o+3]=255}}}
+      if(!val&&ghost)q=(sz===4?pu===0||pv===0:cl===-2)?[86,110,136]:[58,78,100];if(q){D[o]=q[0];D[o+1]=q[1];D[o+2]=q[2];D[o+3]=255}}}
     const N=DIRS[d],U=FU[d],V=FV[d],h=sz/8,TL=[0,1,2].map(a=>([X,Y,Z][a]+sz/2)/4+(N[a]-U[a]-V[a])*h);
     const P=(a,b)=>[0,1,2].map(k=>TL[k]+(U[k]*a+V[k]*b)*sz/4);
     const u0=ax/aw,u1=(ax+VP)/aw,vt=1-ay/ah,vb=1-(ay+VP)/ah;
@@ -1484,7 +1484,7 @@ function renderEd(){
   $('#trayPen').classList.toggle('on',(pen||vx)&&!vs&&!clipOn);$('#trayMove').classList.toggle('on',ED.tool==='move'&&!vx&&!clipOn);$('#traySel').classList.toggle('on',ED.tool==='select'&&!vx&&!clipOn);$('#trayVSel').classList.toggle('on',vs&&!clipOn);
   document.querySelectorAll('#trayVSel .vdesel').forEach(b=>b.hidden=!curVSel());
   document.querySelectorAll('#vEditor .tb.desel').forEach(b=>b.hidden=!curSel());document.querySelectorAll('#traySel [data-act=selMode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===ED.selMode));$('#trayClip').classList.toggle('on',clipOn);
-  if(vx){const n=vBrush();$('#penSize').max=4;$('#penSize').value=n;$('#penVal').textContent=QL[n];$('#penSize').setAttribute('aria-label','Brush size in voxels')}else{const sz=ED.tool==='erase'?ED.era:ED.pen;$('#penSize').max=8;$('#penSize').value=sz;$('#penVal').textContent=sz+'px';$('#penSize').setAttribute('aria-label','Brush size')}
+  if(vx){const n=vBrush();$('#penSize').max=3;$('#penSize').value=QS.indexOf(n);$('#penVal').textContent=QL[n];$('#penSize').setAttribute('aria-label','Brush size in voxels')}else{const sz=ED.tool==='erase'?ED.era:ED.pen;$('#penSize').max=8;$('#penSize').value=sz;$('#penVal').textContent=sz+'px';$('#penSize').setAttribute('aria-label','Brush size')}
   $('#bFrame').textContent=String(ED.f+1);$('#bFrame').setAttribute('aria-label',`Layer ${ED.f+1}. Tap to switch`);
   $('#bPlay').innerHTML=svg(ED.playing?'pause':'play');$('#bPlay').setAttribute('aria-label',ED.playing?'Pause':'Play animation');
   $('#bBoth').setAttribute('aria-pressed',ED.both);
@@ -1565,7 +1565,7 @@ const markDirty=()=>{ED.dirty=true;if(ED.kind==='item'){if(ED.side)writeSide(ED.
 function op(fn){pushUndo(targets().map(i=>{const b=ED.fr[i].slice();ED.fr[i]=fn(ED.fr[i]);return{i,b,a:ED.fr[i].slice()}}));drawEd()}
 function goTo(i){if(ED.kind!=='critter')return;ED.st=Math.floor(i/12);ED.an=Math.floor(i/2)%6;ED.f=i%2}
 let flashT=null;function flash(m){const f=$('#eFlash');f.textContent=m;f.classList.add('on');clearTimeout(flashT);flashT=setTimeout(()=>f.classList.remove('on'),900)}
-function voxApply(x){if(x.os){ED.vox.occ=x.occ.slice();ED.vox.sub=cloneSub(x.sub)}else if(x instanceof Uint8Array)ED.vox.occ=x.slice();else ED.vox=cloneVox(x);ED.vfl=null;ED.vsel=null;voxV++}
+function voxApply(x){if(x.os)ED.vox=cloneVox(x);else if(x instanceof Uint8Array)ED.vox.occ=x.slice();else ED.vox=cloneVox(x);ED.vfl=null;ED.vsel=null;voxV++}
 function undo(){const e=ED.undo.pop();if(!e){flash('Nothing to undo');return}if(e[0].vox)voxApply(e[0].b);else{e.forEach(o=>ED.fr[o.i]=o.b.slice());if(!e.some(o=>o.i===curI()))goTo(e[0].i);if('selB'in e)ED.sel=e.selB}ED.redo.push(e);markDirty();if(CT.t==='hue'){hueStart();CT.hue=0}renderEd();drawEd();sfx('undo');flash('Undo')}
 function redo(){const e=ED.redo.pop();if(!e){flash('Nothing to redo');return}if(e[0].vox)voxApply(e[0].a);else{e.forEach(o=>ED.fr[o.i]=o.a.slice());if(!e.some(o=>o.i===curI()))goTo(e[0].i);if('selA'in e)ED.sel=e.selA}ED.undo.push(e);markDirty();if(CT.t==='hue'){hueStart();CT.hue=0}renderEd();drawEd();sfx('redo');flash('Redo')}
 /* gestures */
@@ -1736,7 +1736,7 @@ bCol.addEventListener('pointercancel',()=>{cdrop=null;$('#dropDot').style.displa
    The selection tool drags a box: every voxel inside it, front to back, is selected. The move tool slides the selection (or the whole piece).
    Two fingers: drag to turn and tilt, pinch to zoom, twist to turn. A quick two-finger tap undoes. In Pencil mode a finger turns the view.
    Mouse: drag to turn, right- or middle-drag (or Space) to slide, wheel to zoom. */
-const ev=$('#ev');let EV=null,voxV=0;const QL=['','¼','½','¾','1'];const EVC={az:-.6,el:.55,zoom:1,tx:0,ty:0,tz:0};
+const ev=$('#ev');let EV=null,voxV=0;const QS=[0,1,2,4],QL={1:'¼',2:'½',4:'1'};const EVC={az:-.6,el:.55,zoom:1,tx:0,ty:0,tz:0};
 /* slide the view so the piece follows the finger (dx, dy in screen pixels) */
 function evPan(dx,dy){const r=ev.getBoundingClientRect(),a=(r.width||1)/(r.height||1),S0=13/EVC.zoom,hh=a>=1?S0:S0/a,k=2*hh/(r.height||1),ca=Math.cos(EVC.az),sa=Math.sin(EVC.az),ce=Math.cos(EVC.el),se=Math.sin(EVC.el);
   EVC.tx=clamp(EVC.tx-ca*dx*k-se*sa*dy*k,-16,16);EVC.ty=clamp(EVC.ty+ce*dy*k,-16,16);EVC.tz=clamp(EVC.tz+sa*dx*k-se*ca*dy*k,-16,16)}
@@ -1764,12 +1764,12 @@ function evPick(cx,cy){const T=EV.T,r=ev.getBoundingClientRect();EV.ray.setFromC
     return{c:p.map((q,a)=>clamp(Math.floor(q*4-D[a]*.5),F[a],F[a]+F[4]-1)),d:F[3]}}}
   const p=new T.Vector3();if(EV.ray.ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),0),p)){const X=Math.floor(p.x*4),Z=Math.floor(p.z*4);if(X>=0&&Z>=0&&X<QN&&Z<QN)return{ground:[X,0,Z]}}
   return null}
-/* the brush is a cube of N quarter voxels (N = 1..4), snapped to a grid of its own size.
+/* the brush is a cube of N quarter voxels (N = 1, 2 or 4: a quarter, half or whole voxel), snapped to a grid of its own size.
    Pencil: the cube next to the face you touch (or on the floor). Eraser: the cube holding the quarter you touch. */
 const vBrush=()=>ED.vb||4;
 function brushAt(h,erase){if(!h)return null;const N=vBrush();let t;if(erase){if(!h.c)return null;t=h.c}else t=h.ground||h.c.map((q,a)=>q+DIRS[h.d][a]);
   if(t.some(q=>q<0||q>=QN))return null;return t.map(q=>Math.floor(q/N)*N)}
-const snapOS=m=>({os:1,occ:m.occ.slice(),sub:cloneSub(m.sub)});
+const snapOS=m=>({os:1,...cloneVox(m)});
 const encSub=S=>[...(S||[])].sort((a,b)=>a[0]-b[0]).map(([v,q])=>v+':'+subHex(q)).join();
 const sameOS=(a,m)=>a.occ.every((v,k)=>v===m.occ[k])&&encSub(a.sub)===encSub(m.sub);
 /* move a piece to the middle of the grid (x and z), keeping it on the floor it stands on */
@@ -1948,7 +1948,7 @@ function renderActions(){
   const on=$('#eOnion');if(on)on.addEventListener('change',e=>{ED.onion=e.target.checked;drawEd()});
   const pn=$('#ePen');if(pn)pn.addEventListener('change',e=>{PEN.on=e.target.checked;savePen();flash(PEN.on?'Pencil mode on':'Pencil mode off: fingers draw too')})}
 $('#depthIn').addEventListener('input',e=>setDepth(+e.target.value));
-$('#penSize').addEventListener('input',e=>{const v=+e.target.value;if(isVox()){ED.vb=v;$('#penVal').textContent=QL[v];return}if(ED.tool==='erase')ED.era=v;else ED.pen=v;$('#penVal').textContent=v+'px'});
+$('#penSize').addEventListener('input',e=>{const v=+e.target.value;if(isVox()){ED.vb=QS[v]||4;$('#penVal').textContent=QL[ED.vb];return}if(ED.tool==='erase')ED.era=v;else ED.pen=v;$('#penVal').textContent=v+'px'});
 /* ---------- colour tools (Actions): replace one colour, match another model's colours, turn the hue of every colour ----------
    They work on the whole model: every stage and layer of a habitling, every face of a 3D piece. Each one is a single undo step. */
 const CT={t:null,from:null,to:null};
