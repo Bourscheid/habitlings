@@ -517,12 +517,9 @@ const okCat=c=>ALLCATS.includes(c)?c:'livingroom';
 /* building pieces: windows and doors hang on a wall (doors cut a real opening); floor and stairs pieces are surfaces habitlings can walk on */
 const isBuild=c=>BCATS.includes(c),WALLCAT=c=>c==='windows'||c==='doors',SURF=c=>c==='floor'||c==='stairs';
 /* ---------- voxel furniture ----------
-   A piece lives in a 16×16×16 grid (x right, y up, z towards the front). Each voxel face carries 5×5 pixels (pieces saved before that had 4×4 and are stretched on load).
+   A piece lives in a 16×16×16 grid (x right, y up, z towards the front). Each voxel face carries 4×4 pixels.
    In the house only the pixels show; the voxels themselves are invisible. In the editor the voxels show as ghost cubes. */
-const VG=16,VN=VG*VG*VG,VP=5,VF=VP*VP;
-/* 4×4 faces (format V1) become 5×5 by doubling the middle row and column, so edge outlines stay one pixel thin */
-const UP5=[0,1,2,2,3];
-function up5(t4){const t=new Uint8Array(VN*VF);for(let v=0;v<VN;v++){const a=v*16,b=v*VF;for(let pv=0;pv<5;pv++)for(let pu=0;pu<5;pu++)t[b+pv*5+pu]=t4[a+UP5[pv]*4+UP5[pu]]}return t}
+const VG=16,VN=VG*VG*VG,VP=4;
 const vi=(x,y,z)=>x+VG*(y+VG*z);
 const inV=(x,y,z)=>x>=0&&y>=0&&z>=0&&x<VG&&y<VG&&z<VG;
 /* sides: 0 right +x, 1 left -x, 2 top +y, 3 bottom -y, 4 front +z, 5 back -z */
@@ -531,13 +528,13 @@ const DIRS=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],DIR_L=['Right','
 const FU=[[0,0,-1],[0,0,1],[1,0,0],[1,0,0],[1,0,0],[-1,0,0]],FV=[[0,-1,0],[0,-1,0],[0,0,1],[0,0,-1],[0,-1,0],[0,-1,0]];
 /* the voxel at column c, row r, k steps deep, seen from side d (same orientation as FU/FV) */
 const SEEN=[(c,r,k)=>[15-k,15-r,15-c],(c,r,k)=>[k,15-r,c],(c,r,k)=>[c,15-k,r],(c,r,k)=>[c,k,15-r],(c,r,k)=>[c,15-r,15-k],(c,r,k)=>[15-c,15-r,k]];
-const newVox=()=>({occ:new Uint8Array(VN),tex:DIRS.map(()=>new Uint8Array(VN*VF))});
+const newVox=()=>({occ:new Uint8Array(VN),tex:DIRS.map(()=>new Uint8Array(VN*16))});
 const cloneVox=m=>({occ:m.occ.slice(),tex:m.tex.map(t=>t.slice())});
 function encRaw(u){const n=u.length;let s='',i=0;while(i<n){const v=u[i];let k=1;while(i+k<n&&u[i+k]===v&&k<1295)k++;s+=ALPH[v]+k.toString(36).padStart(2,'0');i+=k}return s}
-const encVox=m=>'V2;'+encRaw(m.occ)+';'+m.tex.map(encF).join(';');
+const encVox=m=>'V1;'+encRaw(m.occ)+';'+m.tex.map(encF).join(';');
 const VXC=new Map();
-function decVox(s){if(typeof s!=='string')return null;const c=VXC.get(s);if(c)return c;const p=s.split(';');const old=p[0]==='V1';if(p.length!==8||!old&&p[0]!=='V2')return null;
-  const occ=decF(p[1],VN);if(!occ||occ.some(v=>v>1))return null;const tex=[];for(let d=0;d<6;d++){const t=decF(p[2+d],VN*(old?16:VF));if(!t)return null;tex.push(old?up5(t):t)}
+function decVox(s){if(typeof s!=='string')return null;const c=VXC.get(s);if(c)return c;const p=s.split(';');if(p.length!==8||p[0]!=='V1')return null;
+  const occ=decF(p[1],VN);if(!occ||occ.some(v=>v>1))return null;const tex=[];for(let d=0;d<6;d++){const t=decF(p[2+d],VN*16);if(!t)return null;tex.push(t)}
   const m={occ,tex};if(VXC.size>200)VXC.clear();VXC.set(s,m);return m}
 const openVox=s=>{const m=decVox(s);return m?cloneVox(m):null};
 function voxBox(m){let x0=VG,y0=VG,z0=VG,x1=-1,y1=-1,z1=-1;for(let z=0;z<VG;z++)for(let y=0;y<VG;y++)for(let x=0;x<VG;x++)if(m.occ[vi(x,y,z)]){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z}
@@ -550,7 +547,7 @@ function projSide(m,d,K=0){const f=SEEN[d],col=new Int32Array(256).fill(-1);let 
   for(let r=0;r<16;r++)for(let c=0;c<16;c++){let any=false;for(let k=0;k<16;k++){const[x,y,z]=f(c,r,k),v=vi(x,y,z);if(!m.occ[v])continue;any=true;if(k>=K&&(!K||exposed(m,x,y,z,d))){col[r*16+c]=v;break}}
     if(any){c0=Math.min(c0,c);c1=Math.max(c1,c);r0=Math.min(r0,r);r1=Math.max(r1,r)}}
   if(c1<0)return null;const w=(c1-c0+1)*VP,h=(r1-r0+1)*VP,map=new Int32Array(w*h).fill(-1),u=new Uint8Array(w*h),t=m.tex[d];
-  for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){const v=col[r*16+c];if(v<0)continue;for(let pv=0;pv<VP;pv++)for(let pu=0;pu<VP;pu++){const i=((r-r0)*VP+pv)*w+(c-c0)*VP+pu,ti=v*VF+pv*VP+pu;map[i]=ti;u[i]=t[ti]}}
+  for(let r=r0;r<=r1;r++)for(let c=c0;c<=c1;c++){const v=col[r*16+c];if(v<0)continue;for(let pv=0;pv<VP;pv++)for(let pu=0;pu<VP;pu++){const i=((r-r0)*VP+pv)*w+(c-c0)*VP+pu,ti=v*16+pv*VP+pu;map[i]=ti;u[i]=t[ti]}}
   return{d,w,h,map,u}}
 /* how deep the piece goes when seen from side d: its first layer and the number of layers */
 function sideDepth(m,d){const f=SEEN[d];let k0=16,k1=-1;for(let r=0;r<16;r++)for(let c=0;c<16;c++)for(let k=0;k<16;k++){const[x,y,z]=f(c,r,k);if(m.occ[vi(x,y,z)]){k0=Math.min(k0,k);k1=Math.max(k1,k)}}return k1<0?{k0:0,n:0}:{k0,n:k1-k0+1}}
@@ -559,15 +556,15 @@ function writeSide(m,P,u){const t=m.tex[P.d];for(let i=0;i<P.map.length;i++)if(P
 function voxThumb(m){const W=VG*VP,H=VG*VP+VG*2,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),im=x.createImageData(W,H),D=im.data;
   const put=(px,py,v,k)=>{if(px<0||py<0||px>=W||py>=H)return;const q=RGB[v];if(!q)return;const i=(py*W+px)*4;D[i]=q[0]*k;D[i+1]=q[1]*k;D[i+2]=q[2]*k;D[i+3]=255};
   for(let z=0;z<VG;z++)for(let y=0;y<VG;y++)for(let X=0;X<VG;X++){const v=vi(X,y,z);if(!m.occ[v])continue;const sx=X*VP,sy=(15-y)*VP+z*2;
-    if(exposed(m,X,y,z,2))for(let r=0;r<2;r++)for(let pu=0;pu<VP;pu++){const val=m.tex[2][v*VF+(r*2+1)*VP+pu];if(val)put(sx+pu,sy+r,val,1)}
-    if(exposed(m,X,y,z,4))for(let pv=0;pv<VP;pv++)for(let pu=0;pu<VP;pu++){const val=m.tex[4][v*VF+pv*VP+pu];if(val)put(sx+pu,sy+2+pv,val,.84)}}
+    if(exposed(m,X,y,z,2))for(let r=0;r<2;r++)for(let pu=0;pu<VP;pu++){const val=m.tex[2][v*16+(r*2+1)*VP+pu];if(val)put(sx+pu,sy+r,val,1)}
+    if(exposed(m,X,y,z,4))for(let pv=0;pv<VP;pv++)for(let pu=0;pu<VP;pu++){const val=m.tex[4][v*16+pv*VP+pu];if(val)put(sx+pu,sy+2+pv,val,.84)}}
   x.putImageData(im,0,0);let x0=W,y0=H,x1=-1,y1=-1;for(let j=0;j<H;j++)for(let i=0;i<W;i++)if(D[(j*W+i)*4+3]){x0=Math.min(x0,i);x1=Math.max(x1,i);y0=Math.min(y0,j);y1=Math.max(y1,j)}
   if(x1<0){c.width=c.height=4;return c}const o=document.createElement('canvas');o.width=x1-x0+1;o.height=y1-y0+1;o.getContext('2d').drawImage(c,-x0,-y0);return o}
 const THC=new Map();function thumbOf(s){let c=THC.get(s);if(!c){const m=decVox(s);c=m?voxThumb(m):document.createElement('canvas');if(THC.size>200)THC.clear();THC.set(s,c)}return c}
 function drawThumb(cv,src){cv.width=src.width;cv.height=src.height;const x=cv.getContext('2d');x.clearRect(0,0,cv.width,cv.height);x.drawImage(src,0,0)}
 
 /* starter pieces, built from boxes. Each box paints its outer faces: navy outline, mint fill, plus an optional pattern. */
-function vbuild(fn){const VP=4,m={occ:new Uint8Array(VN),tex:DIRS.map(()=>new Uint8Array(VN*16))};
+function vbuild(fn){const m=newVox();
   const box=(x0,y0,z0,sx,sy,sz,pat)=>{for(let z=z0;z<z0+sz;z++)for(let y=y0;y<y0+sy;y++)for(let x=x0;x<x0+sx;x++)if(inV(x,y,z))m.occ[vi(x,y,z)]=1;
     for(let d=0;d<6;d++){const N=DIRS[d],U=FU[d],V=FV[d],dot=(a,p)=>a[0]*p[0]+a[1]*p[1]+a[2]*p[2];
       const cs=[];for(const a of[x0,x0+sx-1])for(const b of[y0,y0+sy-1])for(const c of[z0,z0+sz-1])cs.push([a,b,c]);
@@ -577,7 +574,7 @@ function vbuild(fn){const VP=4,m={occ:new Uint8Array(VN),tex:DIRS.map(()=>new Ui
         const v=vi(x,y,z),bx=(dot(U,p)-Xm)*VP,by=(dot(V,p)-Ym)*VP;
         for(let pv=0;pv<VP;pv++)for(let pu=0;pu<VP;pu++){const X=bx+pu,Y=by+pv,edge=X===0||Y===0||X===Wd-1||Y===Hd-1;
           let c=edge?1:2;if(!edge&&pat){const q=pat(X,Y,d,Wd,Hd);if(q!=null)c=q}m.tex[d][v*16+pv*VP+pu]=c}}}};
-  fn(box);m.tex=m.tex.map(up5);return m}
+  fn(box);return m}
 const FRONT=4,TOP=2;
 const VLIB={
   bed:{n:'Bed',cat:'bedroom',make:()=>vbuild(b=>{b(0,0,0,6,4,1,(X,Y,d)=>d===FRONT&&Y===4?1:null);b(0,0,1,6,2,8,(X,Y,d,W,H)=>d===TOP&&Y>=10&&(X+Y)%4===0?1:d===TOP&&Y===9?1:null);b(1,2,1,4,1,2)})},
@@ -838,7 +835,7 @@ let THREE=null;const T3=import(THREE_URL).then(m=>(THREE=m,pxFilter(m),m)).catch
 function pxFilter(T){const C=T.ShaderChunk;if(C.__px)return;C.__px=1;
   C.map_pars_fragment+='\n#ifdef USE_MAP\nvec2 pxUv(vec2 uv){vec2 s=vec2(textureSize(map,0)),p=uv*s,c=floor(p+.5);p=c+clamp((p-c)/max(fwidth(p),vec2(1e-4)),-.5,.5);return p/s;}\n#endif\n';
   C.map_fragment=C.map_fragment.replace('texture2D( map, vMapUv )','texture2D( map, pxUv( vMapUv ) )')}
-const hc=$('#house'),stage=$('#stage'),PXU=4;
+const hc=$('#house'),stage=$('#stage'),PXU=VP;
 const DEC=()=>S.decor[STYLE];
 /* the camera. You can turn, slide and zoom the room any time; the Position camera tool (CAMM) saves the view the game opens with. */
 /* default camera; iPads get their own (iPadOS reports itself as a Mac with a touch screen) */
@@ -873,18 +870,18 @@ const PATC=new Map();function patTex(t){const k=t.px+'|'+t.w;let x=PATC.get(k);i
 /* night tint: every house material is multiplied by this */
 const TINT={day:[1,1,1],night:[.42,.48,.72]};let tintNow=TINT.day;
 function tintMat(m){const b=m.userData.base||1;m.color.setRGB(tintNow[0]*b,tintNow[1]*b,tintNow[2]*b)}
-/* a piece as a mesh: one quad per exposed voxel face, its 5×5 pixels packed into an atlas.
+/* a piece as a mesh: one quad per exposed voxel face, its 4×4 pixels packed into an atlas.
    ghost: editor look, where unpainted pixels show as a faint cube so you can see the voxels. */
 const SHADE=[.8,.8,1,.62,.92,.92];
 function voxMesh(m,ghost){const T=THREE,faces=[];
   for(let z=0;z<VG;z++)for(let y=0;y<VG;y++)for(let x=0;x<VG;x++){const v=vi(x,y,z);if(!m.occ[v])continue;
-    for(let d=0;d<6;d++){if(!exposed(m,x,y,z,d))continue;if(!ghost){const t=m.tex[d];let any=0;for(let k=0;k<VF;k++)if(t[v*VF+k]){any=1;break}if(!any)continue}faces.push([x,y,z,d,v])}}
+    for(let d=0;d<6;d++){if(!exposed(m,x,y,z,d))continue;if(!ghost){const t=m.tex[d];let any=0;for(let k=0;k<16;k++)if(t[v*16+k]){any=1;break}if(!any)continue}faces.push([x,y,z,d,v])}}
   if(!faces.length)return null;
   /* each face gets a 1-pixel border repeating its edge, so the smooth pixel filter never picks up a neighbour's colour */
   const n=faces.length,cols=Math.ceil(Math.sqrt(n)),rows=Math.ceil(n/cols),TS=VP+2,aw=cols*TS,ah=rows*TS,cv=document.createElement('canvas');cv.width=aw;cv.height=ah;
   const cx=cv.getContext('2d'),im=cx.createImageData(aw,ah),D=im.data,pos=new Float32Array(n*18),uv=new Float32Array(n*12),col=new Float32Array(n*18);
   faces.forEach(([x,y,z,d,v],i)=>{const ax=(i%cols)*TS+1,ay=Math.floor(i/cols)*TS+1,t=m.tex[d];
-    for(let gv=-1;gv<=VP;gv++)for(let gu=-1;gu<=VP;gu++){const pu=Math.min(VP-1,Math.max(0,gu)),pv=Math.min(VP-1,Math.max(0,gv)),val=t[v*VF+pv*VP+pu],o=((ay+gv)*aw+ax+gu)*4;let q=RGB[val];
+    for(let gv=-1;gv<=VP;gv++)for(let gu=-1;gu<=VP;gu++){const pu=Math.min(VP-1,Math.max(0,gu)),pv=Math.min(VP-1,Math.max(0,gv)),val=t[v*16+pv*VP+pu],o=((ay+gv)*aw+ax+gu)*4;let q=RGB[val];
       if(!val&&ghost)q=pu===0||pv===0?[86,110,136]:[58,78,100];if(q){D[o]=q[0];D[o+1]=q[1];D[o+2]=q[2];D[o+3]=255}}
     const N=DIRS[d],U=FU[d],V=FV[d],TL=[x+.5+N[0]/2-U[0]/2-V[0]/2,y+.5+N[1]/2-U[1]/2-V[1]/2,z+.5+N[2]/2-U[2]/2-V[2]/2];
     const P=(a,b)=>[TL[0]+U[0]*a+V[0]*b,TL[1]+U[1]*a+V[1]*b,TL[2]+U[2]*a+V[2]*b];
@@ -1741,7 +1738,7 @@ function evPick(cx,cy){const T=EV.T,r=ev.getBoundingClientRect();EV.ray.setFromC
 const addTarget=h=>h?h.ground||[h.v[0]+DIRS[h.d][0],h.v[1]+DIRS[h.d][1],h.v[2]+DIRS[h.d][2]]:null;
 /* move a piece to the middle of the grid (x and z), keeping it on the floor it stands on */
 function centerVox(m){const b=voxBox(m);if(!b)return m;const dx=Math.floor((VG-b.sx)/2)-b.x0,dz=Math.floor((VG-b.sz)/2)-b.z0;return dx||dz?shiftVox(m,dx,0,dz):m}
-function shiftVox(m,dx,dy,dz){const o=newVox();for(let z=0;z<VG;z++)for(let y=0;y<VG;y++)for(let x=0;x<VG;x++){const v=vi(x,y,z);if(!m.occ[v])continue;const X=x+dx,Y=y+dy,Z=z+dz;if(!inV(X,Y,Z))continue;const w=vi(X,Y,Z);o.occ[w]=1;for(let d=0;d<6;d++)o.tex[d].set(m.tex[d].subarray(v*VF,v*VF+VF),w*VF)}return o}
+function shiftVox(m,dx,dy,dz){const o=newVox();for(let z=0;z<VG;z++)for(let y=0;y<VG;y++)for(let x=0;x<VG;x++){const v=vi(x,y,z);if(!m.occ[v])continue;const X=x+dx,Y=y+dy,Z=z+dz;if(!inV(X,Y,Z))continue;const w=vi(X,Y,Z);o.occ[w]=1;for(let d=0;d<6;d++)o.tex[d].set(m.tex[d].subarray(v*16,v*16+16),w*16)}return o}
 function voxAct(cx,cy){const h=evPick(cx,cy);if(!h)return;
   if(EG.mode==='pen'){if(h.v&&EG.added.has(vi(...h.v)))return;const t=addTarget(h);if(!t||!inV(...t))return;const v=vi(...t);if(ED.vox.occ[v])return;ED.vox.occ[v]=1;EG.added.add(v);sfx('pop')}
   else if(EG.mode==='erase'){if(!h.v)return;ED.vox.occ[vi(...h.v)]=0;sfx('unpop')}
@@ -1752,8 +1749,8 @@ function voxHover(cx,cy){if(!EV)return;const h=ED.tool==='move'?null:evPick(cx,c
 function axisPx(){const T=EV.T,r=ev.getBoundingClientRect(),o=new T.Vector3(8,4,8).project(EV.cam);return[[1,0,0],[0,1,0],[0,0,1]].map(a=>{const p=new T.Vector3(8+a[0],4+a[1],8+a[2]).project(EV.cam);return[(p.x-o.x)*r.width/2,-(p.y-o.y)*r.height/2]})}
 /* ---------- voxel selection: ED.vsel marks voxels (1 = selected). Moving lifts them into ED.vfl, a floating part over what was under it,
    kept until something else changes the piece. Paste makes a floating part too, so you can slide the copy off the original. ---------- */
-const vMerge=(base,part)=>{const o=cloneVox(base);for(let v=0;v<VN;v++)if(part.occ[v]){o.occ[v]=1;for(let d=0;d<6;d++)o.tex[d].set(part.tex[d].subarray(v*VF,v*VF+VF),v*VF)}return o};
-const vPick=(m,S)=>{const o=newVox();for(let v=0;v<VN;v++)if(S[v]&&m.occ[v]){o.occ[v]=1;for(let d=0;d<6;d++)o.tex[d].set(m.tex[d].subarray(v*VF,v*VF+VF),v*VF)}return o};
+const vMerge=(base,part)=>{const o=cloneVox(base);for(let v=0;v<VN;v++)if(part.occ[v]){o.occ[v]=1;for(let d=0;d<6;d++)o.tex[d].set(part.tex[d].subarray(v*16,v*16+16),v*16)}return o};
+const vPick=(m,S)=>{const o=newVox();for(let v=0;v<VN;v++)if(S[v]&&m.occ[v]){o.occ[v]=1;for(let d=0;d<6;d++)o.tex[d].set(m.tex[d].subarray(v*16,v*16+16),v*16)}return o};
 function curVSel(){const f=ED.vfl;if(f&&ED.vox!==f.out){ED.vfl=null;ED.vsel=null}if(ED.vfl){const p=shiftVox(ED.vfl.part,...ED.vfl.off);return p.occ}return ED.vsel}
 function vflDrop(){const S=curVSel();if(ED.vfl){ED.vsel=S?S.slice():null;ED.vfl=null}}
 function vselClear(){ED.vfl=null;ED.vsel=null;voxV++;drawEV()}
@@ -1919,7 +1916,7 @@ $('#penSize').addEventListener('input',e=>{const v=+e.target.value;if(ED.tool===
    They work on the whole model: every stage and layer of a habitling, every face of a 3D piece. Each one is a single undo step. */
 const CT={t:null,from:null,to:null};
 /* the colours a model uses, most used first (hex). For a 3D piece only the faces of voxels that exist count. */
-function colsOf(arrs,occ){const cnt=new Map();arrs.forEach(u=>{if(!u)return;for(let i=0;i<u.length;i++){const v=u[i];if(!v||(occ&&!occ[(i/VF)|0]))continue;const h=PAL[v];cnt.set(h,(cnt.get(h)||0)+1)}});
+function colsOf(arrs,occ){const cnt=new Map();arrs.forEach(u=>{if(!u)return;for(let i=0;i<u.length;i++){const v=u[i];if(!v||(occ&&!occ[i>>4]))continue;const h=PAL[v];cnt.set(h,(cnt.get(h)||0)+1)}});
   return[...cnt.entries()].sort((a,b)=>b[1]-a[1]).map(e=>e[0])}
 const modelCols=()=>ED.kind==='item'?colsOf(ED.vox.tex,ED.vox.occ):colsOf(ED.fr);
 function setCols(t){if(t.kind==='item'){const m=decVox(t.vox);return m?colsOf(m.tex,m.occ):[]}
