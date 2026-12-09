@@ -610,7 +610,8 @@ const VLIB={
   shelf:{n:'Bookshelf',cat:'livingroom',make:()=>vbuild(b=>b(0,0,0,6,7,2,(X,Y,d)=>d!==FRONT?null:(Y%9===0?1:(Y%9>2&&X%3===0)?1:null)))},
   tv:{n:'TV',cat:'livingroom',make:()=>vbuild(b=>{b(0,0,0,6,2,2,(X,Y,d)=>d===FRONT&&X===12?1:null);b(0,2,0,6,4,1,(X,Y,d)=>d===FRONT&&X>1&&X<22&&Y>1&&Y<14&&!(X===4&&Y===4)?1:null)})},
   rug:{n:'Rug',cat:'decor',flat:1,make:()=>vbuild(b=>b(0,0,0,10,1,7,(X,Y,d)=>d===TOP&&(X===3||Y===3||X===36||Y===24||((X+Y)%6===0&&X>4&&X<35&&Y>4&&Y<23))?1:null))},
-  window:{n:'Window',cat:'windows',wall:1,make:()=>vbuild(b=>b(0,0,0,5,6,1,(X,Y,d)=>d===FRONT&&X>1&&X<18&&Y>1&&Y<22&&X!==10&&Y!==12&&!((X+Y)%9===0&&X<9&&Y<11)?1:null))},
+  /* windows keep their panes empty: the wall behind is cut open, so the sky shows and sunlight comes through; the frame and bars cut the light */
+  window:{n:'Window',cat:'windows',wall:1,make:()=>vbuild(b=>b(0,0,0,5,6,1,(X,Y,d)=>(d===FRONT||d===5)&&X>1&&X<18&&Y>1&&Y<22?(X===9||X===10||Y===11||Y===12?1:0):null))},
   picture:{n:'Picture',cat:'decor',wall:1,make:()=>vbuild(b=>b(0,0,0,4,3,1,(X,Y,d)=>d!==FRONT?null:(X>1&&X<14&&Y>1&&Y<10)?((Y>6||Y>11-X/2&&Y>14-X)?2:1):null))},
   mirror:{n:'Mirror',cat:'bathroom',wall:1,make:()=>vbuild(b=>b(0,0,0,3,4,1,(X,Y,d)=>d===FRONT&&X>1&&X<10&&Y>1&&Y<14&&(X+Y)%5!==0?1:null))},
   tub:{n:'Bathtub',cat:'bathroom',make:()=>vbuild(b=>b(0,0,0,9,3,5,(X,Y,d)=>d===TOP&&X>2&&X<33&&Y>2&&Y<17?((X+Y*2)%11===0?2:1):null))},
@@ -618,7 +619,7 @@ const VLIB={
   sink:{n:'Sink',cat:'bathroom',make:()=>vbuild(b=>{b(1,0,1,1,3,1);b(0,3,0,3,1,3,(X,Y,d)=>d===TOP&&X>2&&X<9&&Y>2&&Y<9?1:null)})},
   fridge:{n:'Fridge',cat:'kitchen',make:()=>vbuild(b=>b(0,0,0,4,9,4,(X,Y,d)=>d===FRONT&&(Y===12||X===12&&(Y>3&&Y<9||Y>15&&Y<24))?1:null))},
   stove:{n:'Stove',cat:'kitchen',make:()=>vbuild(b=>b(0,0,0,4,4,4,(X,Y,d)=>d===TOP?(((X-4)**2+(Y-4)**2<6||(X-11)**2+(Y-11)**2<6)?1:null):d===FRONT&&X>2&&X<13&&Y>4&&Y<13?1:null))},
-  window_s:{n:'Small window',cat:'windows',wall:1,make:()=>vbuild(b=>b(0,0,0,4,4,1,(X,Y,d)=>d===FRONT&&X>1&&X<14&&Y>1&&Y<14&&X!==8&&Y!==8?1:null))},
+  window_s:{n:'Small window',cat:'windows',wall:1,make:()=>vbuild(b=>b(0,0,0,4,4,1,(X,Y,d)=>(d===FRONT||d===5)&&X>1&&X<14&&Y>1&&Y<14?(X===7||X===8||Y===7||Y===8?1:0):null))},
   door:{n:'Door',cat:'doors',wall:1,make:()=>vbuild(b=>{b(0,0,0,1,9,1);b(4,0,0,1,9,1);b(1,8,0,3,1,1);b(1,0,0,3,8,1,(X,Y,d)=>(X===2||X===9||Y===2||Y===15||Y===16||Y===29)&&d!==2&&d!==3?1:(X===9&&Y===17)?1:null)})},
   doorway:{n:'Open doorway',cat:'doors',wall:1,make:()=>vbuild(b=>{b(0,0,0,1,9,1);b(4,0,0,1,9,1);b(1,8,0,3,1,1)})},
   stairs:{n:'Stairs',cat:'stairs',make:()=>vbuild(b=>{for(let k=0;k<6;k++)b(0,0,5-k,4,k+1,1,(X,Y,d)=>d===TOP&&Y===2?1:null)})},
@@ -696,15 +697,21 @@ function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if
 function toCollection(it,style){if(S.sets.some(t=>t.kind==='item'&&t.vox===it.vox))return;
   const t={id:uid(),name:it.name,kind:'item',style,cat:okCat(it.cat),wall:!!it.wall,flat:!!it.flat,vox:it.vox,use:it.use,upd:0};S.sets.push(t);persist('set',t)}
 function unstoreAll(){for(const s in STYLES){const d=S.decor[s];if(d&&d.stored&&d.stored.length){d.stored.forEach(it=>toCollection(it,s));d.stored=[];persist('decor',d)}}}
-const SEED_V=9;
+const SEED_V=10;
 /* v8, v9: the house and collection in #defHome become everyone's, replacing what they had (habitlings stay).
    Cloud copies older than DEF_AT that aren't part of it are deleted when the game next syncs, so they don't come back. */
 const DEF_AT=1796774800000;let DEF_IDS=new Set();
 function defHome(){try{const j=JSON.parse($('#defHome').textContent);const sets=(j.sets||[]).map(sanSet).filter(Boolean);sets.forEach(t=>t.upd=DEF_AT);
   const decor=sanDecor({...j.decor,upd:DEF_AT},'mono16');decor.upd=DEF_AT;DEF_IDS=new Set(sets.map(t=>t.id));return{sets,decor}}catch(e){return null}}
+/* v10: the starter Window and Small window get empty panes (in the collection and the house), unless you changed them */
+function upWindows(){let j;try{j=JSON.parse($('#defHome').textContent)}catch(e){return}
+  const map=new Map();for(const k of['window','window_s']){const o=(j.sets||[]).find(t=>t.id==='st_v_'+k);if(o)map.set(o.vox,vlib(k))}
+  for(const t of S.sets)if(t.kind==='item'&&map.has(t.vox)){t.vox=map.get(t.vox);persist('set',t)}
+  for(const st in STYLES){const d=S.decor[st];if(!d)continue;let ch=0;for(const it of[...d.items,...(d.stored||[])])if(map.has(it.vox)){it.vox=map.get(it.vox);ch=1}if(ch){decorV++;persist('decor',d)}}}
 function seedStarters(){
   const v=S.seedV|0;if(v>=SEED_V){defHome();return}
-  if(v<SEED_V){const H=defHome();if(H){S.sets=H.sets;S.decor.mono16=H.decor;decorV++;S.seedV=SEED_V;saveLocal();return}}
+  if(v<9){const H=defHome();if(H){S.sets=H.sets;S.decor.mono16=H.decor;decorV++;upWindows();S.seedV=SEED_V;saveLocal();return}}
+  if(v>=9){defHome();upWindows();S.seedV=SEED_V;saveLocal();return}
   const have=new Set(S.sets.map(t=>t.id)),add=t=>{if(!have.has(t.id))S.sets.push(t)};
   if(v<1){SP_L.forEach((n,r)=>add({id:'st_c'+r,name:n,kind:'critter',w:16,h:16,sprite:MAIN_LOOK.slice(),upd:1}));
     [['wall','Plaster wall'],['floor','Striped floor']].forEach(([w,n])=>{const t=defTile(w,'mono16');add({id:'st_'+w,name:n,kind:'tile',style:'mono16',w:t.w,h:t.h,flat:false,sprite:[encF(t.px)],upd:1})})}
@@ -947,7 +954,7 @@ const shOf=l=>l.sh||1;
 function settleLv(l){l.x=snapC(l.x,l.sw,ROOM.W);l.z=snapC(l.z,l.sd,ROOM.D);l.y=clamp(Math.round(l.y),0,ROOM.H-shOf(l))}
 function wallPoint(k,u,y){return k===0?[u,y,.02]:k===1?[ROOM.W-.02,y,u]:k===2?[u,y,ROOM.D-.02]:[.02,y,u]}
 /* walls: the four sides of the room, with real openings where doors hang */
-function doorHoles(k){const out=[];for(const it of DEC().items){if(!it.wall||it.mt||it.wl!==k||it.cat!=='doors')continue;const b=boxOf(it);if(!b)continue;
+function doorHoles(k){const out=[];for(const it of DEC().items){if(!it.wall||it.mt||it.wl!==k||!OPENS(it))continue;const b=boxOf(it);if(!b)continue;
     const len=wallLen(k),c=k<2?it.u:len-it.u,h0=clamp(c-b.sx/2,.02,len-.02),h1=clamp(c+b.sx/2,.02,len-.02),y0=it.y,y1=Math.min(ROOM.H-.02,it.y+b.sy);if(h1-h0>.1&&y1>y0)out.push([h0,h1,y0,y1])}
   out.sort((a,b)=>a[0]-b[0]);const m=[];for(const h of out){const l=m[m.length-1];if(l&&h[0]<=l[1]){l[1]=Math.max(l[1],h[1]);l[2]=Math.min(l[2],h[2]);l[3]=Math.max(l[3],h[3])}else m.push(h.slice())}return m}
 function wallGeo(k,holes){const T=THREE,len=wallLen(k),s=new T.Shape(),low=holes.filter(h=>h[2]<.05);
@@ -967,10 +974,10 @@ const THIN=.5,thinAx=l=>l.k!=='wall'?null:l.sw===1&&l.sd>1?'x':l.sd===1&&l.sw>1?
 /* something hanging on a block's side sits on its drawn surface; a door sits centred in the block */
 function onBlock(it){if(!it.mt||!it.mt.lv)return null;const l=(DEC().levels||[]).find(x=>x.id===it.mt.lv);if(!l)return null;
   const ax=rotOf(it)&1?'x':'z',c=l[ax],half=(thinAx(l)===ax?THIN:ax==='x'?l.sw:l.sd)/2,sg=Math.sign(it.mt[ax]-c)||1,p=[it.mt.x,it.y,it.mt.z];
-  p[ax==='x'?0:2]=it.cat==='doors'?c:c+sg*(half+.02);return p}
+  p[ax==='x'?0:2]=OPENS(it)?c:c+sg*(half+.02);return p}
 function itemObj(it){const T=THREE;let o=R3.items.get(it.id);if(o&&o.vox!==it.vox){R3.sc.remove(o.g);disposeMesh(o.mesh);o=null}
   if(!o){const m=decVox(it.vox),g=new T.Group(),mesh=m?voxMesh(m,false):null;if(mesh){mesh.material.userData.base=1;tintMat(mesh.material);g.add(mesh)}o={vox:it.vox,g,mesh,ghost:false};R3.sc.add(g);R3.items.set(it.id,o)}
-  const b=boxOf(it);if(o.mesh&&b){o.mesh.userData.it=it;o.mesh.position.set(-(b.x0+b.sx/2),-b.y0,it.wall&&it.cat!=='doors'?-b.z0:-(b.z0+b.sz/2))}
+  const b=boxOf(it);if(o.mesh&&b){o.mesh.userData.it=it;o.mesh.position.set(-(b.x0+b.sx/2),-b.y0,it.wall&&!OPENS(it)?-b.z0:-(b.z0+b.sz/2))}
   o.g.rotation.y=rotOf(it)*Math.PI/2;
   if(it.wall)o.g.position.set(...(it.mt?onBlock(it)||[it.mt.x,it.y,it.mt.z]:wallPoint(it.wl,it.u,it.y)));else o.g.position.set(it.x,(it.flat&&b?FLAT_TOP-b.sy:0)+(it.y||0),it.z);
   return o}
@@ -1142,7 +1149,68 @@ function habObj(h){let o=R3.habs.get(h.id);if(o)return o;const T=THREE;
 const BODY=new WeakMap();function bodyOf(cv){let o=BODY.get(cv);if(o)return o;const w=cv.width,h=cv.height,d=cv.getContext('2d').getImageData(0,0,w,h).data;let top=h,bot=-1;
   for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]){top=Math.min(top,y);bot=Math.max(bot,y);break}
   o=bot<0?{b0:0,bh:h}:{b0:h-1-bot,bh:bot-top+1};BODY.set(cv,o);return o}
+
+/* ---------- sunlight through windows ----------
+   The sun crosses the sky from 7:00 to 21:00 (behind the back wall at noon, from the left in the morning, from the right in the evening).
+   Its light enters only through the openings of windows in the room walls: every surface works out whether the line from it to the sun
+   passes through an opening, and a depth picture taken from the sun (redrawn only when the house or the sun moves) tells whether furniture,
+   a partition or the window's own frame and bars are in the way. Lit surfaces glow warm; the rest of the room dims a little by day.
+   Behind each opening a sky panel shows the time of day, and dust drifts in the beams. */
+const SUNU={uSunK:{value:0},uSunL:{value:null},uSunC:{value:null},uDim:{value:1},uNW:{value:0},uWO:{value:[]},uWU:{value:[]},uWV:{value:[]},uSD:{value:null},uSM:{value:null}},SUN_MAX=8;
+const SUN_PARS=`uniform float uSunK,uDim;uniform vec3 uSunL,uSunC;uniform int uNW;uniform vec3 uWO[${SUN_MAX}],uWU[${SUN_MAX}],uWV[${SUN_MAX}];uniform sampler2D uSD;uniform mat4 uSM;varying vec3 vSunW;
+float sunLit(bool face){if(uSunK<=0.)return 0.;bool inW=false;for(int i=0;i<${SUN_MAX};i++){if(i>=uNW)break;vec3 N=cross(uWU[i],uWV[i]);float dn=dot(uSunL,N);if(abs(dn)<1e-4)continue;
+  float t=dot(uWO[i]-vSunW,N)/dn;if(t<=0.)continue;vec3 q=vSunW+uSunL*t-uWO[i];float a=dot(q,uWU[i])/dot(uWU[i],uWU[i]),b=dot(q,uWV[i])/dot(uWV[i],uWV[i]);if(a>0.&&a<1.&&b>0.&&b<1.){inW=true;break;}}
+  if(!inW)return 0.;if(face){vec3 fn=cross(dFdx(vSunW),dFdy(vSunW));if(dot(fn,fn)<1e-12)return 0.;if(abs(dot(normalize(fn),uSunL))<.05)return 0.;}vec4 c=uSM*vec4(vSunW,1.);vec3 p=c.xyz/c.w*.5+.5;if(p.x<0.||p.y<0.||p.x>1.||p.y>1.)return 0.;return p.z-.0015<=texture2D(uSD,p.xy).x?1.:0.;}
+`;
+function sunHook(sh){Object.assign(sh.uniforms,SUNU);
+  sh.vertexShader='varying vec3 vSunW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvSunW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+  sh.fragmentShader=SUN_PARS+sh.fragmentShader.replace('#include <dithering_fragment>','gl_FragColor.rgb=gl_FragColor.rgb*uDim+sunLit(true)*uSunK*uSunC*(gl_FragColor.rgb*.5+.1);\n#include <dithering_fragment>')}
+/* dust motes only glow where the sunlight really reaches */
+function dustHook(sh){Object.assign(sh.uniforms,SUNU);
+  sh.vertexShader='varying vec3 vSunW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvSunW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+  sh.fragmentShader=SUN_PARS+sh.fragmentShader.replace('#include <premultiplied_alpha_fragment>','gl_FragColor.rgb*=sunLit(false);\n#include <premultiplied_alpha_fragment>')}
+const mix3=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
+function sunAt(){const d=new Date(),h=window.__sunH!=null?window.__sunH:d.getHours()+d.getMinutes()/60,t=clamp((h-7)/14,0,1);
+  const k=clamp(Math.min((h-7)/1.2,(21-h)/1.2),0,1),az=(t-.5)*3.4,el=Math.max(.14,Math.sin(Math.PI*t)*1.0),w=Math.pow(Math.sin(Math.PI*t),.6);
+  return{k,L:[Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el)],C:[1,.6+.32*w,.36+.42*w],sky:mix3([.11,.14,.3],mix3([.98,.62,.42],[.62,.82,.98],w),k)}}
+/* the openings of windows in the room walls, in world space: corner O, along-the-wall U, up V */
+function sunWindows(){const out=[];for(const it of DEC().items){if(!it.wall||it.mt||it.cat!=='windows'||out.length>=SUN_MAX)continue;const b=boxOf(it);if(!b)continue;const k=it.wl,a=it.u-b.sx/2;
+  out.push({k,it,O:k%2?[k===1?ROOM.W:0,it.y,a]:[a,it.y,k===0?0:ROOM.D],U:k%2?[0,0,b.sx]:[b.sx,0,0],V:[0,b.sy,0]})}return out}
+function sunFrame(dt,now){const T=THREE,R=R3,sn=sunAt();if(!R.sunV){R.sunV=1;SUNU.uSunL.value=new T.Vector3();SUNU.uSunC.value=new T.Vector3();SUNU.uSM.value=new T.Matrix4();
+    for(const n of['uWO','uWU','uWV'])SUNU[n].value=Array.from({length:SUN_MAX},()=>new T.Vector3());
+    const rt=new T.WebGLRenderTarget(1024,1024);rt.depthTexture=new T.DepthTexture(1024,1024);SUNU.uSD.value=rt.depthTexture;
+    R.sunS={rt,cam:new T.OrthographicCamera(-34,34,34,-34,1,240),dm:new Map(),key:''};R.sky=new Map();
+    const N=240,g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(N*3),3));g.setAttribute('color',new T.BufferAttribute(new Float32Array(N*3),3));
+    R.dust=new T.Points(g,new T.PointsMaterial({size:2.5,sizeAttenuation:false,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));R.dust.frustumCulled=false;R.dust.userData.noSun=1;R.dust.material.onBeforeCompile=dustHook;R.dust.material.customProgramCacheKey=()=>'dust';R.sc.add(R.dust);
+    R.dustP=Array.from({length:N},()=>({a:Math.random(),b:Math.random(),t:Math.random(),va:(Math.random()-.5)*.02,vb:(Math.random()-.5)*.02,vt:(Math.random()-.5)*.03,ph:Math.random()*6.28}))}
+  const W=sunWindows(),K=W.length?sn.k:0;SUNU.uSunK.value=K*.62;SUNU.uDim.value=1-.13*K;SUNU.uSunL.value.set(...sn.L);SUNU.uSunC.value.set(...sn.C);SUNU.uNW.value=W.length;
+  W.forEach((w,i)=>{SUNU.uWO.value[i].set(...w.O);SUNU.uWU.value[i].set(...w.U);SUNU.uWV.value[i].set(...w.V)});
+  /* sky panels just outside each opening */
+  const ids=new Set(W.map(w=>w.it.id));for(const[id,m]of R.sky)if(!ids.has(id)){R.sc.remove(m);m.geometry.dispose();m.material.dispose();R.sky.delete(id)}
+  for(const w of W){let m=R.sky.get(w.it.id);const sx=Math.hypot(...w.U),sy=w.V[1],key=sx+'x'+sy;if(m&&m.userData.key!==key){R.sc.remove(m);m.geometry.dispose();m.material.dispose();m=null}
+    if(!m){m=new T.Mesh(new T.PlaneGeometry(sx+.3,sy+.3),new T.MeshBasicMaterial({side:T.DoubleSide}));m.userData={key,noSun:1,noShadow:1};R.sc.add(m);R.sky.set(w.it.id,m)}
+    const n=[[0,0,-1],[1,0,0],[0,0,1],[-1,0,0]][w.k],c=[0,1,2].map(a=>w.O[a]+w.U[a]/2+w.V[a]/2+n[a]*.9);m.position.set(...c);m.rotation.set(0,w.k%2?Math.PI/2:0,0);m.material.color.setRGB(...sn.sky);m.visible=wallShown(w.k)}
+  /* every house material learns the sunlight once */
+  R.sc.traverse(o=>{const m=o.material;if(!o.isMesh||!m||Array.isArray(m)||m.userData.sun||o.userData.noSun)return;m.userData.sun=1;m.onBeforeCompile=sunHook;m.customProgramCacheKey=()=>'sun';m.needsUpdate=true});
+  /* the depth picture from the sun: only when the house or the sun moved */
+  const S=R.sunS,key=decorV+'|'+sn.L.map(v=>v.toFixed(3)).join()+'|'+(EDIT&&HMODE);
+  if(K>0&&S.key!==key){S.key=key;const cam=S.cam,c=[ROOM.W/2,ROOM.H/2,ROOM.D/2];cam.position.set(c[0]+sn.L[0]*120,c[1]+sn.L[1]*120,c[2]+sn.L[2]*120);cam.up.set(0,1,0);if(Math.abs(sn.L[1])>.99)cam.up.set(0,0,1);cam.lookAt(...c);cam.updateMatrixWorld();cam.updateProjectionMatrix();
+    SUNU.uSM.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+    const saved=[];R.sc.traverse(o=>{if(o===R.sc)return;const skip=o.userData.noShadow||o.isPoints||o.isLine||o.isLineSegments||(o.isMesh&&o.material&&o.material.transparent&&!o.material.map)||[...R.habs.values()].some(h=>h.mesh===o||h.food===o);
+      saved.push([o,o.visible,o.material]);if(skip){o.visible=false;return}if(o.isGroup||(o.parent===R.sc&&o.isMesh))o.visible=true;
+      if(o.isMesh){const m=o.material;let d=S.dm.get(m);if(!d){d=new T.MeshDepthMaterial({map:m.map||null,alphaTest:m.map?.5:0,side:T.DoubleSide});S.dm.set(m,d)}if(d.map!==(m.map||null)){d.map=m.map||null;d.needsUpdate=true}o.material=d}});
+    /* a window casts its frame and bars once, from its middle plane, not twice from its front and back faces */
+    const flat=[];for(const o of R.items.values()){const it=o.mesh&&o.mesh.userData.it;if(it&&it.cat==='windows'){flat.push(o.g);o.g.scale.z=.02}}
+    R.r.setRenderTarget(S.rt);R.r.clear();R.r.render(R.sc,cam);R.r.setRenderTarget(null);for(const[o,v,m]of saved){o.visible=v;if(m)o.material=m}for(const g of flat)g.scale.z=1}
+  /* dust in the beams */
+  const P=R.dust.geometry.attributes.position,Cc=R.dust.geometry.attributes.color,L=sn.L;R.dust.visible=K>0&&W.length>0;
+  if(R.dust.visible)R.dustP.forEach((q,i)=>{const w=W[i%W.length];q.a=(q.a+q.va*dt+1)%1;q.b=(q.b+q.vb*dt+1)%1;q.t=(q.t+q.vt*dt+1)%1;
+    const base=[0,1,2].map(a=>w.O[a]+w.U[a]*q.a+w.V[a]*q.b),tmax=Math.min(L[1]>.02?base[1]/L[1]:14,14),tt=q.t*tmax;
+    P.setXYZ(i,base[0]-L[0]*tt,base[1]-L[1]*tt,base[2]-L[2]*tt);const f=K*(.35+.35*Math.sin(now/700+q.ph))*Math.min(1,q.t*6,(1-q.t)*6);Cc.setXYZ(i,sn.C[0]*f,sn.C[1]*f,sn.C[2]*f)});
+  P.needsUpdate=true;Cc.needsUpdate=true}
 const isFurn=it=>!isBuild(it.cat);
+/* doors and windows open the wall they hang on and sit centred in it */
+const OPENS=it=>it.cat==='doors'||it.cat==='windows';
 function drawHouse(dt,night){if(!R3)return;const now=Date.now();hatchDue(now);
   const tn=night?TINT.night:TINT.day;if(R3.tint!==tn){R3.tint=tintNow=tn;R3.sc.traverse(o=>{if(o.material&&o.material.userData.base)tintMat(o.material)})}
   syncRoom();placeCam();
@@ -1173,6 +1241,7 @@ function drawHouse(dt,night){if(!R3)return;const now=Date.now();hatchDue(now);
   if(TAPM){TAPM.t-=dt;if(TAPM.t<=0){TAPM=null;R3.ring.visible=false}else{R3.ring.visible=true;R3.ring.position.set(TAPM.x/PXU,TAPM.h+.05,TAPM.y/PXU);R3.ring.scale.setScalar(((.7-TAPM.t)*14+2)/PXU);R3.ring.material.opacity=Math.min(1,TAPM.t*3)}}
   let so=null;if(EDIT&&sel){if(sel.it&&DEC().items.includes(sel.it)){const o=R3.items.get(sel.it.id);so=o&&o.mesh}else if(sel.lv&&(DEC().levels||[]).includes(sel.lv)){const o=R3.levels.get(sel.lv.id);so=o&&o.mesh}}
   if(so){R3.selBox.setFromObject(so);R3.selBox.visible=true}else R3.selBox.visible=false;
+  sunFrame(dt,now);
   R3.r.render(R3.sc,R3.cam)}
 function hatchDue(now){S.habs.forEach(h=>{if(h.stage===0&&now>=h.hatchAt){h.stage=1;h.hatchP=pStart(h.hatchAt,h.per);h.evalFrom=h.hatchP;const a=actor(h);a.hatch=1.6;a.joy=4;persist('hab',h);toast(`${h.name} hatched!`);sfx('hatch');renderBar()}})}
 let hintT=null;
@@ -1246,7 +1315,7 @@ function mountDrag(it,e){const objs=R3.walls.filter((w,k)=>wallShown(k));for(con
 /* things mounted on a block or a piece go along when it moves */
 function carryMounted(key,id,dx,dy,dz){if(!dx&&!dy&&!dz)return;for(const x of DEC().items)if(x.mt&&x.mt[key]===id){x.mt.x+=dx;x.mt.z+=dz;x.y+=dy}}
 /* door openings in a block: along x or z, in world units */
-function lvHoles(l){const out=[];for(const it of DEC().items){if(it.cat!=='doors'||!it.mt||it.mt.lv!==l.id)continue;const b=boxOf(it);if(!b)continue;const A=it.mt.r%2?'z':'x',c=it.mt[A];out.push({A,h0:c-b.sx/2,h1:c+b.sx/2,y0:it.y,y1:it.y+b.sy})}return out}
+function lvHoles(l){const out=[];for(const it of DEC().items){if(!OPENS(it)||!it.mt||it.mt.lv!==l.id)continue;const b=boxOf(it);if(!b)continue;const A=it.mt.r%2?'z':'x',c=it.mt[A];out.push({A,h0:c-b.sx/2,h1:c+b.sx/2,y0:it.y,y1:it.y+b.sy})}return out}
 function dragLevel(l,e){const o0=[l.x,l.y,l.z];dragLevel0(l,e);carryMounted('lv',l.id,l.x-o0[0],l.y-o0[1],l.z-o0[2])}
 function dragLevel0(l,e){const mine=R3.levels.get(l.id).mesh,objs=[R3.floor];for(const o of R3.levels.values())if(o.mesh!==mine)objs.push(o.mesh);R3.walls.forEach((w,k)=>{if(wallShown(k))objs.push(w)});
   const x=rayAt(e.clientX,e.clientY).intersectObjects(objs,false)[0];if(!x)return;const o=x.object,p=x.point;
