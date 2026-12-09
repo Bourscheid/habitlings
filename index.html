@@ -600,8 +600,9 @@ const VLIB={
   fridge:{n:'Fridge',cat:'kitchen',make:()=>vbuild(b=>b(0,0,0,4,9,4,(X,Y,d)=>d===FRONT&&(Y===12||X===12&&(Y>3&&Y<9||Y>15&&Y<24))?1:null))},
   stove:{n:'Stove',cat:'kitchen',make:()=>vbuild(b=>b(0,0,0,4,4,4,(X,Y,d)=>d===TOP?(((X-4)**2+(Y-4)**2<6||(X-11)**2+(Y-11)**2<6)?1:null):d===FRONT&&X>2&&X<13&&Y>4&&Y<13?1:null))},
   window_s:{n:'Small window',cat:'windows',wall:1,make:()=>vbuild(b=>b(0,0,0,4,4,1,(X,Y,d)=>d===FRONT&&X>1&&X<14&&Y>1&&Y<14&&X!==8&&Y!==8?1:null))},
-  door:{n:'Door',cat:'doors',wall:1,make:()=>vbuild(b=>{b(0,0,0,1,9,1);b(4,0,0,1,9,1);b(1,8,0,3,1,1);b(1,0,0,3,8,1,(X,Y,d)=>(X===2||X===9||Y===2||Y===15||Y===16||Y===29)&&d!==2&&d!==3?1:(X===9&&Y===17)?1:null)})},
-  doorway:{n:'Open doorway',cat:'doors',wall:1,make:()=>vbuild(b=>{b(0,0,0,1,9,1);b(4,0,0,1,9,1);b(1,8,0,3,1,1)})},
+  /* doors are 3 voxels deep and sit centred in their wall, so the frame shows on both sides; the door leaf is the middle layer */
+  door:{n:'Door',cat:'doors',wall:1,make:()=>vbuild(b=>{b(0,0,0,1,9,3);b(4,0,0,1,9,3);b(1,8,0,3,1,3);b(1,0,1,3,8,1,(X,Y,d)=>(X===2||X===9||Y===2||Y===15||Y===16||Y===29)&&d!==2&&d!==3?1:Y===17&&(d===4&&X===9||d===5&&X===2)?1:null)})},
+  doorway:{n:'Open doorway',cat:'doors',wall:1,make:()=>vbuild(b=>{b(0,0,0,1,9,3);b(4,0,0,1,9,3);b(1,8,0,3,1,3)})},
   stairs:{n:'Stairs',cat:'stairs',make:()=>vbuild(b=>{for(let k=0;k<6;k++)b(0,0,5-k,4,k+1,1,(X,Y,d)=>d===TOP&&Y===2?1:null)})},
   fence:{n:'Fence',cat:'walls',make:()=>vbuild(b=>{for(const x of[0,4,7])b(x,0,0,1,5,1,(X,Y,d)=>d===TOP?1:null);b(0,1,0,8,1,1);b(0,3,0,8,1,1)})},
   shower:{n:'Shower',cat:'bathroom',make:()=>vbuild(b=>{b(0,0,0,4,1,4,(X,Y,d)=>d===TOP&&(X-8)**2+(Y-8)**2<3?1:null);b(0,1,0,4,11,1,(X,Y,d)=>d===FRONT&&(X%4===0||Y%4===0)?1:null);b(3,1,1,1,9,1);b(1,9,1,2,1,2,(X,Y,d)=>d===1&&(X+Y)%2===0?1:null)})},
@@ -677,15 +678,21 @@ function loadLocal(){try{const j=JSON.parse(localStorage.getItem(LS)||'null');if
 function toCollection(it,style){if(S.sets.some(t=>t.kind==='item'&&t.vox===it.vox))return;
   const t={id:uid(),name:it.name,kind:'item',style,cat:okCat(it.cat),wall:!!it.wall,flat:!!it.flat,vox:it.vox,use:it.use,upd:0};S.sets.push(t);persist('set',t)}
 function unstoreAll(){for(const s in STYLES){const d=S.decor[s];if(d&&d.stored&&d.stored.length){d.stored.forEach(it=>toCollection(it,s));d.stored=[];persist('decor',d)}}}
-const SEED_V=9;
+const SEED_V=10;
 /* v8, v9: the house and collection in #defHome become everyone's, replacing what they had (habitlings stay).
    Cloud copies older than DEF_AT that aren't part of it are deleted when the game next syncs, so they don't come back. */
 const DEF_AT=1796774800000;let DEF_IDS=new Set();
 function defHome(){try{const j=JSON.parse($('#defHome').textContent);const sets=(j.sets||[]).map(sanSet).filter(Boolean);sets.forEach(t=>t.upd=DEF_AT);
   const decor=sanDecor({...j.decor,upd:DEF_AT},'mono16');decor.upd=DEF_AT;DEF_IDS=new Set(sets.map(t=>t.id));return{sets,decor}}catch(e){return null}}
+/* v10: the starter Door and Open doorway become 3 voxels deep, in the collection and the house, unless you changed them */
+function upDoors(){let j;try{j=JSON.parse($('#defHome').textContent)}catch(e){return}
+  const map=new Map();for(const k of['door','doorway']){const o=(j.sets||[]).find(t=>t.id==='st_v_'+k);if(o)map.set(o.vox,vlib(k))}
+  for(const t of S.sets)if(t.kind==='item'&&map.has(t.vox)){t.vox=map.get(t.vox);persist('set',t)}
+  for(const st in STYLES){const d=S.decor[st];if(!d)continue;let ch=0;for(const it of[...d.items,...(d.stored||[])])if(map.has(it.vox)){it.vox=map.get(it.vox);ch=1}if(ch){decorV++;persist('decor',d)}}}
 function seedStarters(){
   const v=S.seedV|0;if(v>=SEED_V){defHome();return}
-  if(v<SEED_V){const H=defHome();if(H){S.sets=H.sets;S.decor.mono16=H.decor;decorV++;S.seedV=SEED_V;saveLocal();return}}
+  if(v<9){const H=defHome();if(H){S.sets=H.sets;S.decor.mono16=H.decor;decorV++;upDoors();S.seedV=SEED_V;saveLocal();return}}
+  if(v>=9){defHome();upDoors();S.seedV=SEED_V;saveLocal();return}
   const have=new Set(S.sets.map(t=>t.id)),add=t=>{if(!have.has(t.id))S.sets.push(t)};
   if(v<1){SP_L.forEach((n,r)=>add({id:'st_c'+r,name:n,kind:'critter',w:16,h:16,sprite:MAIN_LOOK.slice(),upd:1}));
     [['wall','Plaster wall'],['floor','Striped floor']].forEach(([w,n])=>{const t=defTile(w,'mono16');add({id:'st_'+w,name:n,kind:'tile',style:'mono16',w:t.w,h:t.h,flat:false,sprite:[encF(t.px)],upd:1})})}
@@ -739,7 +746,7 @@ async function connect(){
       else if(b.kind==='decor'&&STYLES[b.data.id])rd[b.data.id]=sanDecor(b.data,b.data.id);
       else if(b.kind==='pref'&&STYLES[b.data.style])rp=b.data});
     COL=col;
-    if((S.seedV|0)>=SEED_V)for(const[id,r]of[...rs])if((r.upd||0)<DEF_AT&&!DEF_IDS.has(id)){rs.delete(id);dirty.set(docKey('set',id),null)}
+    if((S.seedV|0)>=9)for(const[id,r]of[...rs])if((r.upd||0)<DEF_AT&&!DEF_IDS.has(id)){rs.delete(id);dirty.set(docKey('set',id),null)}
     const merge=(loc,rem,kind)=>{const out=new Map(rem);for(const o of loc){const r=rem.get(o.id);if(!r||(o.upd||0)>(r.upd||0)){out.set(o.id,o);dirty.set(docKey(kind,o.id),{kind,obj:o})}}return[...out.values()]};
     S.habs=merge(S.habs,rh,'hab');S.sets=merge(S.sets,rs,'set');
     for(const s in STYLES){const r=rd[s],l=S.decor[s];if(r&&(r.upd||0)>(l.upd||0))S.decor[s]=r;else if(l.upd&&(!r||l.upd>(r.upd||0)))dirty.set(docKey('decor',s),{kind:'decor',obj:l})}
@@ -932,9 +939,11 @@ function buildWalls(){const T=THREE,d=DEC();
     for(const[a,b]of segs){const m=new T.Mesh(new T.PlaneGeometry(b-a,.25),R3.skirtMat);m.position.set((a+b)/2,.5,.01);sk.add(m)}})}
 /* pieces that lie flat (rugs) sit sunk into the floor with only a sliver showing, so habitlings and furniture standing on them don't sink in */
 const FLAT_TOP=.04;
+/* a door on a block or partition is centred in its thickness (room walls have none) */
+function doorIn(it){if(it.cat!=='doors'||!it.mt||!it.mt.lv)return 0;const l=(DEC().levels||[]).find(x=>x.id===it.mt.lv);if(!l)return 0;return(rotOf(it)&1?l.sw:l.sd)/2}
 function itemObj(it){const T=THREE;let o=R3.items.get(it.id);if(o&&o.vox!==it.vox){R3.sc.remove(o.g);disposeMesh(o.mesh);o=null}
   if(!o){const m=decVox(it.vox),g=new T.Group(),mesh=m?voxMesh(m,false):null;if(mesh){mesh.material.userData.base=1;tintMat(mesh.material);g.add(mesh)}o={vox:it.vox,g,mesh,ghost:false};R3.sc.add(g);R3.items.set(it.id,o)}
-  const b=boxOf(it);if(o.mesh&&b){o.mesh.userData.it=it;o.mesh.position.set(-(b.x0+b.sx/2),-b.y0,it.wall?-b.z0:-(b.z0+b.sz/2))}
+  const b=boxOf(it);if(o.mesh&&b){o.mesh.userData.it=it;o.mesh.position.set(-(b.x0+b.sx/2),-b.y0,it.wall&&it.cat!=='doors'?-b.z0:-(b.z0+b.sz/2)-doorIn(it))}
   o.g.rotation.y=rotOf(it)*Math.PI/2;
   if(it.wall)o.g.position.set(...(it.mt?[it.mt.x,it.y,it.mt.z]:wallPoint(it.wl,it.u,it.y)));else o.g.position.set(it.x,(it.flat&&b?FLAT_TOP-b.sy:0)+(it.y||0),it.z);
   return o}
@@ -1063,16 +1072,20 @@ async function init3D(){const T=await T3;
   const r=new T.WebGLRenderer({canvas:hc,antialias:true});r.setClearColor('#0b1524');
   const sc=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.1,500);
   const floor=new T.Mesh(new T.PlaneGeometry(ROOM.W,ROOM.D),new T.MeshBasicMaterial());floor.material.userData.base=1;floor.rotation.x=-Math.PI/2;floor.position.set(ROOM.W/2,0,ROOM.D/2);sc.add(floor);
+  /* the floor is a slab one voxel thick: its sides, below the top at 0 (rugs sink into it) */
+  const fsMat=[0,1].map(()=>{const m=new T.MeshBasicMaterial();m.userData.base=.86;return m}),fside=[];
+  for(const[x,z,ry,len,mi]of[[ROOM.W/2,ROOM.D,0,ROOM.W,0],[ROOM.W/2,0,Math.PI,ROOM.W,0],[ROOM.W,ROOM.D/2,Math.PI/2,ROOM.D,1],[0,ROOM.D/2,-Math.PI/2,ROOM.D,1]]){const m=new T.Mesh(new T.PlaneGeometry(len,1),fsMat[mi]);m.position.set(x,-.5,z);m.rotation.y=ry;sc.add(m);fside.push(m)}
   const skirtMat=new T.MeshBasicMaterial({color:PAL[2]});skirtMat.userData.base=1;
   const POS=[[0,0,0],[ROOM.W,0,0],[ROOM.W,0,ROOM.D],[0,0,ROOM.D]],ROTY=[0,3,2,1];
   const walls=[],skirt=[];for(let k=0;k<4;k++){const m=new T.MeshBasicMaterial();m.userData.base=.86;const w=new T.Mesh(new T.BufferGeometry(),m);w.position.set(...POS[k]);w.rotation.y=ROTY[k]*Math.PI/2;w.userData.k=k;sc.add(w);walls.push(w);
     const g=new T.Group();g.position.copy(w.position);g.rotation.copy(w.rotation);sc.add(g);skirt.push(g)}
   const ring=new T.Mesh(new T.RingGeometry(.8,1,24).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:PAL[2],transparent:true,depthWrite:false,depthTest:false}));ring.renderOrder=999;ring.visible=false;sc.add(ring);
   const selBox=new T.BoxHelper(undefined,new T.Color(PAL[2]));selBox.visible=false;sc.add(selBox);
-  R3={T,r,sc,cam,floor,walls,skirt,skirtMat,ring,selBox,items:new Map(),levels:new Map(),habs:new Map(),ray:new T.Raycaster(),decV:-1,tiles:'',tint:null};
+  R3={T,r,sc,cam,floor,fsMat,walls,skirt,skirtMat,ring,selBox,items:new Map(),levels:new Map(),habs:new Map(),ray:new T.Raycaster(),decV:-1,tiles:'',tint:null};
   sizeHouse()}
 function syncRoom(){const d=DEC();
-  if(d.floor.px!==R3.tiles){R3.tiles=d.floor.px;const t=patTex(d.floor).clone();t.needsUpdate=true;R3.floor.material.map=t;t.repeat.set(ROOM.W*PXU/d.floor.w,ROOM.D*PXU/d.floor.h);R3.floor.material.needsUpdate=true}
+  if(d.floor.px!==R3.tiles){R3.tiles=d.floor.px;const t=patTex(d.floor).clone();t.needsUpdate=true;R3.floor.material.map=t;t.repeat.set(ROOM.W*PXU/d.floor.w,ROOM.D*PXU/d.floor.h);R3.floor.material.needsUpdate=true;
+    R3.fsMat.forEach((m,i)=>{const s=patTex(d.floor).clone();s.needsUpdate=true;s.repeat.set((i?ROOM.D:ROOM.W)*PXU/d.floor.w,PXU/d.floor.h);m.map=s;m.needsUpdate=true})}
   if(R3.decV!==decorV){R3.decV=decorV;const ids=new Set(d.items.map(i=>i.id));for(const[id,o]of R3.items)if(!ids.has(id)){R3.sc.remove(o.g);disposeMesh(o.mesh);R3.items.delete(id)}
     const lids=new Set((d.levels||[]).map(l=>l.id));for(const[id,o]of R3.levels)if(!lids.has(id)){R3.sc.remove(o.mesh);o.mesh.geometry.dispose();o.mesh.material.dispose();R3.levels.delete(id)}}
   buildWalls();
