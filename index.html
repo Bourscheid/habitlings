@@ -1153,25 +1153,64 @@ const BODY=new WeakMap();function bodyOf(cv){let o=BODY.get(cv);if(o)return o;co
   for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]){top=Math.min(top,y);bot=Math.max(bot,y);break}
   o=bot<0?{b0:0,bh:h}:{b0:h-1-bot,bh:bot-top+1};BODY.set(cv,o);return o}
 
-/* ---------- sunlight through windows ----------
-   The sun crosses the sky from 7:00 to 21:00 (behind the back wall at noon, from the left in the morning, from the right in the evening).
-   Its light enters only through the openings of windows in the room walls: every surface works out whether the line from it to the sun
-   passes through an opening, and a depth picture taken from the sun (redrawn only when the house or the sun moves) tells whether furniture,
-   a partition or the window's own frame and bars are in the way. Lit surfaces glow warm; the rest of the room dims a little by day.
-   Through each opening the sky behind the house shows, and dust drifts in the beams. */
-const SUNU={uSunK:{value:0},uSunL:{value:null},uSunC:{value:null},uDim:{value:1},uNW:{value:0},uWO:{value:[]},uWU:{value:[]},uWV:{value:[]},uSD:{value:null},uSM:{value:null}},SUN_MAX=8;
-const SUN_PARS=`uniform float uSunK,uDim;uniform vec3 uSunL,uSunC;uniform int uNW;uniform vec3 uWO[${SUN_MAX}],uWU[${SUN_MAX}],uWV[${SUN_MAX}];uniform sampler2D uSD;uniform mat4 uSM;varying vec3 vSunW;
-float sunLit(bool face){if(uSunK<=0.)return 0.;bool inW=false;for(int i=0;i<${SUN_MAX};i++){if(i>=uNW)break;vec3 N=cross(uWU[i],uWV[i]);float dn=dot(uSunL,N);if(abs(dn)<1e-4)continue;
-  float t=dot(uWO[i]-vSunW,N)/dn;if(t<=0.)continue;vec3 q=vSunW+uSunL*t-uWO[i];float a=dot(q,uWU[i])/dot(uWU[i],uWU[i]),b=dot(q,uWV[i])/dot(uWV[i],uWV[i]);if(a>0.&&a<1.&&b>0.&&b<1.){inW=true;break;}}
-  if(!inW)return 0.;if(face){vec3 fn=cross(dFdx(vSunW),dFdy(vSunW));if(dot(fn,fn)<1e-12)return 0.;if(abs(dot(normalize(fn),uSunL))<.05)return 0.;}vec4 c=uSM*vec4(vSunW,1.);vec3 p=c.xyz/c.w*.5+.5;if(p.x<0.||p.y<0.||p.x>1.||p.y>1.)return 0.;return p.z-.0015<=texture2D(uSD,p.xy).x?1.:0.;}
+/* ---------- light and shadow ----------
+   Every surface of the house is shaded by the way it faces (tops brightest, undersides darkest) and darkens where it meets the floor,
+   a wall or a piece next to it (a height picture of the room seen from above, redrawn only when the house changes).
+   Sun by day and moon by night (7:00–21:00 and 21:00–7:00) light the room only through the openings of windows in the room walls,
+   as if the room had a roof: a surface is lit when the line from it to the sun passes through an opening and the depth picture taken
+   from the sun shows nothing in the way (furniture, partitions, the window's own frame and bars, and habitlings, which are drawn into
+   a second picture every frame as they move). Windows facing the light send visible shafts into the room, with dust drifting in them.
+   After dusk, lamps (pieces named lamp, light, candle or lantern) light the room around them, with their own shadows. */
+const SUN_MAX=8,LAMP_MAX=4,V3=()=>new THREE.Vector3();
+const LU={uK:{value:0},uLd:{value:null},uLc:{value:null},uDim:{value:1},uNW:{value:0},uWO:{value:[]},uWU:{value:[]},uWV:{value:[]},
+  uSD:{value:null},uSD2:{value:null},uSM:{value:null},uHD:{value:null},uHM:{value:null},uHy:{value:null},
+  uNL:{value:0},uLP:{value:[]},uLK:{value:0},uLC:{value:null},uLS0:{value:null},uLS1:{value:null},uLS2:{value:null},uLS3:{value:null}};
+const LIT_PARS=`uniform float uK,uDim,uLK;uniform vec3 uLd,uLc,uLC,uHy;uniform int uNW,uNL;uniform vec3 uWO[${SUN_MAX}],uWU[${SUN_MAX}],uWV[${SUN_MAX}],uLP[${LAMP_MAX}];
+uniform sampler2D uSD,uSD2,uHD;uniform mat4 uSM,uHM;uniform samplerCube uLS0,uLS1,uLS2,uLS3;varying vec3 vW;
+bool inWinI(vec3 p,int i){vec3 N=cross(uWU[i],uWV[i]);float dn=dot(uLd,N);if(abs(dn)<1e-4)return false;float t=dot(uWO[i]-p,N)/dn;if(t<=0.)return false;
+  vec3 q=p+uLd*t-uWO[i];float a=dot(q,uWU[i])/dot(uWU[i],uWU[i]),b=dot(q,uWV[i])/dot(uWV[i],uWV[i]);return a>0.&&a<1.&&b>0.&&b<1.;}
+bool inWin(vec3 p){for(int i=0;i<${SUN_MAX};i++){if(i>=uNW)break;if(inWinI(p,i))return true;}return false;}
+float sunShadow(vec3 p,bool dyn){vec4 c=uSM*vec4(p,1.);vec3 q=c.xyz/c.w*.5+.5;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)return 0.;float d=texture2D(uSD,q.xy).x;if(dyn)d=min(d,texture2D(uSD2,q.xy).x);return q.z-.0015<=d?1.:0.;}
+float beam(vec3 p,bool dyn){if(uK<=0.||!inWin(p))return 0.;return sunShadow(p,dyn);}
+float hAt(vec2 xz){vec4 c=uHM*vec4(xz.x,0.,xz.y,1.);vec2 uv=c.xy*.5+.5;if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return -9.;return uHy.x-(uHy.y+texture2D(uHD,uv).x*(uHy.z-uHy.y));}
 `;
-function sunHook(sh){Object.assign(sh.uniforms,SUNU);
-  sh.vertexShader='varying vec3 vSunW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvSunW=(modelMatrix*vec4(transformed,1.0)).xyz;');
-  sh.fragmentShader=SUN_PARS+sh.fragmentShader.replace('#include <dithering_fragment>','gl_FragColor.rgb=gl_FragColor.rgb*uDim+sunLit(true)*uSunK*uSunC*(gl_FragColor.rgb*.5+.1);\n#include <dithering_fragment>')}
-/* dust motes only glow where the sunlight really reaches */
-function dustHook(sh){Object.assign(sh.uniforms,SUNU);
-  sh.vertexShader='varying vec3 vSunW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvSunW=(modelMatrix*vec4(transformed,1.0)).xyz;');
-  sh.fragmentShader=SUN_PARS+sh.fragmentShader.replace('#include <premultiplied_alpha_fragment>','gl_FragColor.rgb*=sunLit(false);\n#include <premultiplied_alpha_fragment>')}
+const LAMP_FN=[0,1,2,3].map(i=>`if(${i}<uNL){vec3 d=uLP[${i}]-vW;float r=length(d);float at=smoothstep(14.,1.,r)/(1.+r*r*.03);float nd=max(dot(n,d/max(r,1e-3)),0.)*.7+.3;
+    float sd=textureCube(uLS${i},-d).r;L+=c*uLC*at*nd*(r-.35<=sd?1.:.18)*uLK;}`).join('\n    ');
+const LIT_MAIN=`{vec3 c=gl_FragColor.rgb,n;
+#ifdef LIT_FLAT
+  n=normalize(uLd);float sh=1.,ao=1.,fc=1.;bool dyn=false;
+#else
+  vec3 fn=cross(dFdx(vW),dFdy(vW));n=dot(fn,fn)>1e-12?normalize(fn):vec3(0.,1.,0.);vec3 an=abs(n);
+  float sh=(an.x*.88+an.z*.78+max(n.y,0.)+max(-n.y,0.)*.6)/(an.x+an.y+an.z);
+  float ao=1.;
+  if(n.y>.5){float s=0.;for(int i=0;i<8;i++){float a=float(i)*.7854;vec2 dd=vec2(cos(a),sin(a));for(int j=1;j<=2;j++){float r=float(j)*.75,dh=hAt(vW.xz+dd*r)-vW.y;
+      s+=dh<.08?0.:dh<4.?clamp(dh/1.5,0.,1.)*(1.35-r*.45):.3;}}ao=1.-.45*clamp(s/12.,0.,1.);
+    float e=min(min(vW.x,${'${ROOM.W}'}.-vW.x),min(vW.z,${'${ROOM.D}'}.-vW.z));ao*=mix(.74,1.,smoothstep(0.,1.6,e));}
+  else if(an.y<.5){float g=hAt(vW.xz+n.xz*.6),dy=vW.y-g;ao=dy<-.1?.8:dy<1.6?.7+.3*smoothstep(0.,1.6,dy):1.;}
+  float fc=max(dot(n,uLd),0.);bool dyn=true;
+#endif
+  vec3 L=c*sh*ao*uDim+beam(vW,dyn)*fc*uK*uLc*(c*.8+.06);
+  if(uLK>0.){${LAMP_FN}}
+  gl_FragColor.rgb=L;}
+`;
+function litHook(sh){Object.assign(sh.uniforms,LU);
+  sh.vertexShader='varying vec3 vW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+  sh.fragmentShader=LIT_PARS+sh.fragmentShader.replace('#include <dithering_fragment>',LIT_MAIN.replace(/\$\{ROOM\.(W|D)\}/g,(m,k)=>ROOM[k])+'#include <dithering_fragment>')}
+/* dust motes only glow where the light really reaches */
+function dustHook(sh){Object.assign(sh.uniforms,LU);
+  sh.vertexShader='varying vec3 vW;\n'+sh.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+  sh.fragmentShader=LIT_PARS+sh.fragmentShader.replace('#include <premultiplied_alpha_fragment>','gl_FragColor.rgb*=beam(vW,true);\n#include <premultiplied_alpha_fragment>')}
+/* a shaft of light for one window: the opening pushed into the room away from the light. Each of its pixels walks through the shaft
+   along the view, up to the first surface (from a depth picture of the view), adding up the air that the light really reaches */
+const SHAFT_FS=`uniform int uI;uniform vec4 uPl[6];uniform vec3 uF;uniform vec2 uRes;uniform sampler2D uVD;uniform mat4 uVM;uniform float uSpan,uDens;
+float hs(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+void main(){float tE=1e4;for(int i=0;i<6;i++){float dn=dot(uPl[i].xyz,uF);if(dn>1e-4)tE=min(tE,-(dot(uPl[i].xyz,vW)+uPl[i].w)/dn);}
+  vec4 cp=uVM*vec4(vW,1.);float pz=cp.z/cp.w*.5+.5,sd=texture2D(uVD,gl_FragCoord.xy/uRes).x,tS=(sd-pz)*uSpan,tEnd=min(tE,tS);if(tEnd<=0.)discard;
+  vec3 N=cross(uWU[uI],uWV[uI]);float acc=0.,j=hs(gl_FragCoord.xy);
+  for(int i=0;i<32;i++){float t=(float(i)+j)/32.*tEnd;vec3 p=vW+uF*t;
+    if(p.x<0.||p.z<0.||p.y<0.||p.x>${'${ROOM.W}'}.||p.z>${'${ROOM.D}'}.||p.y>${'${ROOM.H}'}.||!inWinI(p,uI))continue;
+    float dw=abs(dot(uWO[uI]-p,N)/dot(uLd,N));acc+=sunShadow(p,true)*exp(-dw*.07);}
+  acc*=tEnd/32.;gl_FragColor=vec4(uLc*uK*acc*uDens,1.);}`;
 const mix3=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t);
 function sunAt(){const d=new Date(),h=window.__sunH!=null?window.__sunH:d.getHours()+d.getMinutes()/60,t=clamp((h-7)/14,0,1);
   const k=clamp(Math.min((h-7)/1.2,(21-h)/1.2),0,1),az=(t-.5)*3.4,el=Math.max(.14,Math.sin(Math.PI*t)*1.0),w=Math.pow(Math.sin(Math.PI*t),.6);
@@ -1206,33 +1245,89 @@ function skyFrame(sn){const T=THREE,R=R3;if(!R.skyBg){const m=new T.ShaderMateri
 /* the openings of windows in the room walls, in world space: corner O, along-the-wall U, up V */
 function sunWindows(){const out=[];for(const it of DEC().items){if(!it.wall||it.mt||it.cat!=='windows'||out.length>=SUN_MAX)continue;const b=boxOf(it);if(!b)continue;const k=it.wl,a=it.u-b.sx/2;
   out.push({k,it,O:k%2?[k===1?ROOM.W:0,it.y,a]:[a,it.y,k===0?0:ROOM.D],U:k%2?[0,0,b.sx]:[b.sx,0,0],V:[0,b.sy,0]})}return out}
-function sunFrame(dt,now){const T=THREE,R=R3,sn=sunAt();if(!R.sunV){R.sunV=1;SUNU.uSunL.value=new T.Vector3();SUNU.uSunC.value=new T.Vector3();SUNU.uSM.value=new T.Matrix4();
-    for(const n of['uWO','uWU','uWV'])SUNU[n].value=Array.from({length:SUN_MAX},()=>new T.Vector3());
-    const rt=new T.WebGLRenderTarget(1024,1024);rt.depthTexture=new T.DepthTexture(1024,1024);SUNU.uSD.value=rt.depthTexture;
-    R.sunS={rt,cam:new T.OrthographicCamera(-34,34,34,-34,1,240),dm:new Map(),key:''};
+/* draw the scene into a depth picture with each surface's own see-through pixels, so empty window panes let light pass */
+function depthDraw(cam,rt,skip,force){const R=R3,T=THREE,saved=[];
+  R.sc.traverse(o=>{if(o===R.sc)return;const sk=o.userData.noShadow||o.isPoints||o.isLine||o.isLineSegments||o.isSprite||(o.isMesh&&o.material&&o.material.transparent&&!o.material.map)||skip(o);
+    saved.push([o,o.visible,o.material]);if(sk){o.visible=false;return}if(force&&(o.isGroup||(o.parent===R.sc&&o.isMesh)))o.visible=true;if(o.isMesh)o.material=depthMat(o.material)});
+  R.r.setRenderTarget(rt);R.r.clear();R.r.render(R.sc,cam);R.r.setRenderTarget(null);for(const[o,v,m]of saved){o.visible=v;if(m)o.material=m}}
+function depthMat(m){const T=THREE,R=R3;R.dm=R.dm||new Map();let d=R.dm.get(m);if(!d){d=new T.MeshDepthMaterial({map:m.map||null,alphaTest:m.map?.5:0,side:T.DoubleSide});R.dm.set(m,d)}
+  if(d.map!==(m.map||null)){d.map=m.map||null;d.needsUpdate=true}return d}
+/* distance from a lamp, for its shadows */
+function distMat(m){const T=THREE,R=R3;R.lm=R.lm||new Map();let d=R.lm.get(m);const map=m.map&&m.alphaTest>0?m.map:null;
+  if(!d){d=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{map:{value:map},uHas:{value:map?1:0},uMT:{value:new T.Matrix3()},uLp:R.lampP},
+    vertexShader:'uniform mat3 uMT;varying vec3 vP;varying vec2 vU;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vU=(uMT*vec3(uv,1.)).xy;gl_Position=projectionMatrix*viewMatrix*w;}',
+    fragmentShader:'uniform sampler2D map;uniform int uHas;uniform vec3 uLp;varying vec3 vP;varying vec2 vU;void main(){if(uHas==1&&texture2D(map,vU).a<.5)discard;gl_FragColor=vec4(length(vP-uLp));}'});R.lm.set(m,d)}
+  if(map){map.updateMatrix();d.uniforms.uMT.value.copy(map.matrix);d.uniforms.map.value=map}return d}
+const isLamp=it=>!it.wall&&/lamp|light|candle|lantern|sconce/i.test(it.name||'');
+function prismGeo(w,E){const T=THREE,A=[0,1,2].map(i=>[w.O[i],w.O[i]+w.U[i],w.O[i]+w.U[i]+w.V[i],w.O[i]+w.V[i]]),P=[0,1,2,3].map(k=>[A[0][k],A[1][k],A[2][k]]),Q=P.map(p=>p.map((v,i)=>v+E[i])),C=[...P,...Q];
+  const ctr=[0,1,2].map(i=>C.reduce((s,p)=>s+p[i],0)/8),F=[[0,1,2,3],[7,6,5,4],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]],pos=[],pl=[];
+  for(let f of F){let q=f.map(i=>C[i]);const e1=q[1].map((v,i)=>v-q[0][i]),e2=q[2].map((v,i)=>v-q[0][i]);let n=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];
+    const fc=[0,1,2].map(i=>q.reduce((s,p)=>s+p[i],0)/4);if(n.reduce((s,v,i)=>s+v*(fc[i]-ctr[i]),0)<0){q=q.reverse();n=n.map(v=>-v)}const l=Math.hypot(...n)||1;n=n.map(v=>v/l);
+    pos.push(...q[0],...q[1],...q[2],...q[0],...q[2],...q[3]);pl.push(new T.Vector4(n[0],n[1],n[2],-(n[0]*q[0][0]+n[1]*q[0][1]+n[2]*q[0][2])))}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));return{g,pl}}
+function sunFrame(dt,now){const T=THREE,R=R3,sn=sunAt();if(!R.sunV){R.sunV=1;
+    LU.uLd.value=V3();LU.uLc.value=V3();LU.uLC.value=new T.Vector3(1,.72,.42);LU.uSM.value=new T.Matrix4();LU.uHM.value=new T.Matrix4();LU.uHy.value=V3();
+    for(const n of['uWO','uWU','uWV'])LU[n].value=Array.from({length:SUN_MAX},V3);LU.uLP.value=Array.from({length:LAMP_MAX},V3);
+    const mk=n=>{const rt=new T.WebGLRenderTarget(n,n);rt.depthTexture=new T.DepthTexture(n,n);return rt};
+    R.sunS={rt:mk(1024),rt2:mk(1024),cam:new T.OrthographicCamera(-34,34,34,-34,1,240),key:''};LU.uSD.value=R.sunS.rt.depthTexture;LU.uSD2.value=R.sunS.rt2.depthTexture;
+    R.hm={rt:mk(512),cam:new T.OrthographicCamera(-ROOM.W/2,ROOM.W/2,ROOM.D/2,-ROOM.D/2,1,ROOM.H+12),key:''};LU.uHD.value=R.hm.rt.depthTexture;
+    R.lampP={value:V3()};R.lamps={key:'',list:[],rts:[],halo:[]};
+    for(let i=0;i<LAMP_MAX;i++){const rt=new T.WebGLCubeRenderTarget(128,{type:T.HalfFloatType});R.lamps.rts.push({rt,cam:new T.CubeCamera(.2,40,rt)});LU['uLS'+i].value=rt.texture}
+    const hc2=document.createElement('canvas');hc2.width=hc2.height=64;const hx=hc2.getContext('2d'),gr=hx.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,214,150,.9)');gr.addColorStop(.35,'rgba(255,190,110,.35)');gr.addColorStop(1,'rgba(255,170,90,0)');hx.fillStyle=gr;hx.fillRect(0,0,64,64);
+    const ht=new T.CanvasTexture(hc2);for(let i=0;i<LAMP_MAX;i++){const sp=new T.Sprite(new T.SpriteMaterial({map:ht,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));sp.scale.set(3.4,3.4,1);sp.userData={noSun:1,noShadow:1};sp.visible=false;R.sc.add(sp);R.lamps.halo.push(sp)}
+    R.shafts=[];R.vd=null;
     const N=240,g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(new Float32Array(N*3),3));g.setAttribute('color',new T.BufferAttribute(new Float32Array(N*3),3));
-    R.dust=new T.Points(g,new T.PointsMaterial({size:2.5,sizeAttenuation:false,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));R.dust.frustumCulled=false;R.dust.userData.noSun=1;R.dust.material.onBeforeCompile=dustHook;R.dust.material.customProgramCacheKey=()=>'dust';R.sc.add(R.dust);
+    R.dust=new T.Points(g,new T.PointsMaterial({size:2.5,sizeAttenuation:false,vertexColors:true,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));R.dust.frustumCulled=false;R.dust.userData={noSun:1,noShadow:1};R.dust.material.onBeforeCompile=dustHook;R.dust.material.customProgramCacheKey=()=>'dust';R.sc.add(R.dust);
     R.dustP=Array.from({length:N},()=>({a:Math.random(),b:Math.random(),t:Math.random(),va:(Math.random()-.5)*.02,vb:(Math.random()-.5)*.02,vt:(Math.random()-.5)*.03,ph:Math.random()*6.28}))}
-  const W=sunWindows(),K=W.length?sn.k:0;SUNU.uSunK.value=K*.62;SUNU.uDim.value=1-.13*K;SUNU.uSunL.value.set(...sn.L);SUNU.uSunC.value.set(...sn.C);SUNU.uNW.value=W.length;
-  W.forEach((w,i)=>{SUNU.uWO.value[i].set(...w.O);SUNU.uWU.value[i].set(...w.U);SUNU.uWV.value[i].set(...w.V)});
+  /* which light comes through the windows: the sun by day, the moon (cool and dim) by night */
+  const W=sunWindows(),day=sn.k>.15,Ld=day?sn.L:sn.M,K=W.length?(day?sn.k*.75:.2*(1-sn.k/.15)*clamp(sn.M[1]*4,0,1)):0,Lc=day?sn.C:[.55,.66,1];
+  LU.uK.value=K;LU.uDim.value=1-.13*sn.k;LU.uLd.value.set(...Ld);LU.uLc.value.set(...Lc);LU.uNW.value=W.length;
+  W.forEach((w,i)=>{LU.uWO.value[i].set(...w.O);LU.uWU.value[i].set(...w.U);LU.uWV.value[i].set(...w.V)});
   skyFrame(sn);
-  /* every house material learns the sunlight once */
-  R.sc.traverse(o=>{const m=o.material;if(!o.isMesh||!m||Array.isArray(m)||m.userData.sun||o.userData.noSun)return;m.userData.sun=1;m.onBeforeCompile=sunHook;m.customProgramCacheKey=()=>'sun';m.needsUpdate=true});
-  /* the depth picture from the sun: only when the house or the sun moved */
-  const S=R.sunS,key=decorV+'|'+sn.L.map(v=>v.toFixed(3)).join()+'|'+(EDIT&&HMODE);
-  if(K>0&&S.key!==key){S.key=key;const cam=S.cam,c=[ROOM.W/2,ROOM.H/2,ROOM.D/2];cam.position.set(c[0]+sn.L[0]*120,c[1]+sn.L[1]*120,c[2]+sn.L[2]*120);cam.up.set(0,1,0);if(Math.abs(sn.L[1])>.99)cam.up.set(0,0,1);cam.lookAt(...c);cam.updateMatrixWorld();cam.updateProjectionMatrix();
-    SUNU.uSM.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
-    const saved=[];R.sc.traverse(o=>{if(o===R.sc)return;const skip=o.userData.noShadow||o.isPoints||o.isLine||o.isLineSegments||(o.isMesh&&o.material&&o.material.transparent&&!o.material.map)||[...R.habs.values()].some(h=>h.mesh===o||h.food===o);
-      saved.push([o,o.visible,o.material]);if(skip){o.visible=false;return}if(o.isGroup||(o.parent===R.sc&&o.isMesh))o.visible=true;
-      if(o.isMesh){const m=o.material;let d=S.dm.get(m);if(!d){d=new T.MeshDepthMaterial({map:m.map||null,alphaTest:m.map?.5:0,side:T.DoubleSide});S.dm.set(m,d)}if(d.map!==(m.map||null)){d.map=m.map||null;d.needsUpdate=true}o.material=d}});
+  const habSet=new Set();for(const h of R.habs.values())habSet.add(h.mesh),habSet.add(h.food),habSet.add(h.sh);const isHab=o=>habSet.has(o);
+  /* every house material learns the light once */
+  R.sc.traverse(o=>{const m=o.material;if(!o.isMesh||!m||Array.isArray(m)||m.userData.sun||o.userData.noSun||m.isShaderMaterial||(m.transparent&&!m.map))return;m.userData.sun=1;
+    const flat=isHab(o);if(flat)m.defines=Object.assign(m.defines||{},{LIT_FLAT:''});m.onBeforeCompile=litHook;m.customProgramCacheKey=()=>flat?'litf':'lit';m.needsUpdate=true});
+  const hk=decorV+'|'+(EDIT&&HMODE);
+  /* the height picture from above, for the darkening where things meet */
+  if(R.hm.key!==hk){R.hm.key=hk;const c=R.hm.cam;c.position.set(ROOM.W/2,ROOM.H+6,ROOM.D/2);c.up.set(0,0,-1);c.lookAt(ROOM.W/2,0,ROOM.D/2);c.updateMatrixWorld();c.updateProjectionMatrix();
+    LU.uHM.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse);LU.uHy.value.set(ROOM.H+6,c.near,c.far);depthDraw(c,R.hm.rt,isHab,true)}
+  /* the depth picture from the sun or moon: only when the house or the light moved; habitlings every frame */
+  const S=R.sunS,cam=S.cam,key=hk+'|'+Ld.map(v=>v.toFixed(3)).join();
+  if(K>0&&S.key!==key){S.key=key;const c=[ROOM.W/2,ROOM.H/2,ROOM.D/2];cam.position.set(c[0]+Ld[0]*120,c[1]+Ld[1]*120,c[2]+Ld[2]*120);cam.up.set(0,1,0);if(Math.abs(Ld[1])>.99)cam.up.set(0,0,1);cam.lookAt(...c);cam.updateMatrixWorld();cam.updateProjectionMatrix();
+    LU.uSM.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
     /* a window casts its frame and bars once, from its middle plane, not twice from its front and back faces */
     const flat=[];for(const o of R.items.values()){const it=o.mesh&&o.mesh.userData.it;if(it&&it.cat==='windows'){flat.push(o.g);o.g.scale.z=.02}}
-    R.r.setRenderTarget(S.rt);R.r.clear();R.r.render(R.sc,cam);R.r.setRenderTarget(null);for(const[o,v,m]of saved){o.visible=v;if(m)o.material=m}for(const g of flat)g.scale.z=1}
+    depthDraw(cam,S.rt,isHab,true);for(const g of flat)g.scale.z=1}
+  if(K>0){const hm=[...R.habs.values()].filter(h=>h.mesh.visible),q=hm.map(h=>h.mesh.quaternion.clone());hm.forEach(h=>h.mesh.quaternion.copy(cam.quaternion));
+    depthDraw(cam,S.rt2,o=>!hm.some(h=>h.mesh===o),false);hm.forEach((h,i)=>h.mesh.quaternion.copy(q[i]))}
+  /* lamps: on after dusk, each with a shadow picture all around it, redrawn when the house changes */
+  const lampOn=Math.pow(1-sn.k,2)*1.7;LU.uLK.value=lampOn;const lk=hk+'|'+(lampOn>0);
+  if(R.lamps.key!==lk){R.lamps.key=lk;R.lamps.list=[];
+    if(lampOn>0)for(const it of DEC().items){if(!isLamp(it)||R.lamps.list.length>=LAMP_MAX)continue;const o=R.items.get(it.id);if(!o)continue;const bb=new T.Box3().setFromObject(o.g);if(bb.isEmpty())continue;
+      const p=bb.getCenter(V3());p.y=bb.max.y-Math.min(1.2,(bb.max.y-bb.min.y)*.3);R.lamps.list.push({p,g:o.g})}
+    const cc=R.r.getClearColor(new T.Color()),ca=R.r.getClearAlpha();R.r.setClearColor(new T.Color(1e4,1e4,1e4),1);
+    R.lamps.list.forEach((l,i)=>{LU.uLP.value[i].copy(l.p);R.lampP.value.copy(l.p);const{cam:cc6,rt}=R.lamps.rts[i];cc6.position.copy(l.p);cc6.updateMatrixWorld();
+      const saved=[];R.sc.traverse(o=>{if(o===R.sc)return;let inL=false;for(let x=o;x;x=x.parent)if(x===l.g)inL=true;
+        const sk=inL||o.userData.noShadow||o.isPoints||o.isSprite||o.isLine||o.isLineSegments||isHab(o)||(o.isMesh&&o.material&&o.material.transparent&&!o.material.map);
+        saved.push([o,o.visible,o.material]);if(sk){o.visible=false;return}if(o.isGroup||(o.parent===R.sc&&o.isMesh))o.visible=true;if(o.isMesh)o.material=distMat(o.material)});
+      cc6.update(R.r,R.sc);for(const[o,v,m]of saved){o.visible=v;if(m)o.material=m}});
+    R.r.setClearColor(cc,ca);LU.uNL.value=R.lamps.list.length}
+  R.lamps.halo.forEach((h,i)=>{const l=R.lamps.list[i];h.visible=!!l&&lampOn>0;if(l){h.position.copy(l.p);h.material.opacity=Math.min(.75,lampOn*.6)}});
+  /* shafts from the windows that face the light */
+  while(R.shafts.length<W.length){const m=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,blending:T.AdditiveBlending,
+      uniforms:Object.assign({uI:{value:R.shafts.length},uPl:{value:[]},uF:{value:V3()},uRes:{value:new T.Vector2()},uVD:{value:null},uVM:{value:new T.Matrix4()},uSpan:{value:1},uDens:{value:.05}},LU),
+      vertexShader:'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:LIT_PARS+SHAFT_FS.replace(/\$\{ROOM\.(W|D|H)\}/g,(m,k)=>ROOM[k])}));
+    m.frustumCulled=false;m.renderOrder=1e6;m.userData={noSun:1,noShadow:1};R.sc.add(m);R.shafts.push(m)}
+  const showSh=K>0&&W.length>0;R.shafts.forEach((m,i)=>m.visible=showSh&&i<W.length);
+  if(showSh){const sz=R.r.getDrawingBufferSize(new T.Vector2());if(!R.vd||R.vd.width!==sz.x||R.vd.height!==sz.y){if(R.vd)R.vd.dispose();R.vd=new T.WebGLRenderTarget(sz.x,sz.y);R.vd.depthTexture=new T.DepthTexture(sz.x,sz.y)}
+    R.cam.updateMatrixWorld();depthDraw(R.cam,R.vd,()=>false,false);const F=R.cam.getWorldDirection(V3()),VM=new T.Matrix4().multiplyMatrices(R.cam.projectionMatrix,R.cam.matrixWorldInverse),E=Ld.map(v=>-v*40);
+    W.forEach((w,i)=>{const m=R.shafts[i],u=m.material.uniforms,{g,pl}=prismGeo(w,E);m.geometry.dispose();m.geometry=g;u.uPl.value=pl;u.uF.value.copy(F);u.uRes.value.copy(sz);u.uVD.value=R.vd.depthTexture;u.uVM.value.copy(VM);u.uSpan.value=R.cam.far-R.cam.near;u.uDens.value=day?.34:.4})}
   /* dust in the beams */
-  const P=R.dust.geometry.attributes.position,Cc=R.dust.geometry.attributes.color,L=sn.L;R.dust.visible=K>0&&W.length>0;
+  const P=R.dust.geometry.attributes.position,Cc=R.dust.geometry.attributes.color,L=Ld;R.dust.visible=showSh;
   if(R.dust.visible)R.dustP.forEach((q,i)=>{const w=W[i%W.length];q.a=(q.a+q.va*dt+1)%1;q.b=(q.b+q.vb*dt+1)%1;q.t=(q.t+q.vt*dt+1)%1;
     const base=[0,1,2].map(a=>w.O[a]+w.U[a]*q.a+w.V[a]*q.b),tmax=Math.min(L[1]>.02?base[1]/L[1]:14,14),tt=q.t*tmax;
-    const X=base[0]-L[0]*tt,Y=base[1]-L[1]*tt,Z=base[2]-L[2]*tt;P.setXYZ(i,X,Y,Z);const f=(X>0&&X<ROOM.W&&Z>0&&Z<ROOM.D&&Y>0&&Y<ROOM.H?K:0)*(.35+.35*Math.sin(now/700+q.ph))*Math.min(1,q.t*6,(1-q.t)*6);Cc.setXYZ(i,sn.C[0]*f,sn.C[1]*f,sn.C[2]*f)});
+    const X=base[0]-L[0]*tt,Y=base[1]-L[1]*tt,Z=base[2]-L[2]*tt;P.setXYZ(i,X,Y,Z);const f=(X>0&&X<ROOM.W&&Z>0&&Z<ROOM.D&&Y>0&&Y<ROOM.H?Math.min(1,K*1.6):0)*(.35+.35*Math.sin(now/700+q.ph))*Math.min(1,q.t*6,(1-q.t)*6);Cc.setXYZ(i,Lc[0]*f,Lc[1]*f,Lc[2]*f)});
   P.needsUpdate=true;Cc.needsUpdate=true}
 const isFurn=it=>!isBuild(it.cat);
 /* doors and windows open the wall they hang on and sit centred in it */
