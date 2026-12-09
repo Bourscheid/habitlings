@@ -1022,6 +1022,16 @@ function navNbrs(i,J){const y=Math.floor(i/(NW*ND)),r=i%(NW*ND),z=Math.floor(r/N
     for(let k=1;k<=J+2;k++){if(k<=J&&okAt(X,y+k,Z)){out.push(gi(X,y+k,Z));break}if(okAt(X,y-k,Z)){out.push(gi(X,y-k,Z));break}}}
   return out}
 function bfs(start,J=MAXJ){const prev=new Int32Array(NW*NH*ND).fill(-2),order=[start];prev[start]=-1;for(let k=0;k<order.length;k++)for(const n of navNbrs(order[k],J))if(prev[n]===-2){prev[n]=order[k];order.push(n)}return{prev,order}}
+/* the inside of the tub a habitling swims in, in room voxels: the open columns of its top layer ([x0,x1]×[z0,z1])
+   the height of the tub's floor under them, and its top (the water line). A solid piece has no inside: its whole top is used. */
+function bathBox(a){const N=nav(),s=hereNode(a);if(s<0)return null;const[x,y,z]=nodeXYZ(s),k=y>0?N.own[gi(x,y-1,z)]:-1,it=k>=0?DEC().items[k]:null;if(!it)return null;
+  const m=decVox(it.vox),b=boxOf(it);if(!m||!b)return null;const r=rotOf(it),c=Math.round(Math.cos(r*Math.PI/2)),sn=Math.round(Math.sin(r*Math.PI/2));
+  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,fl=-1,any=0;
+  const cell=(X,Z)=>{const lx=X-(b.x0+b.sx/2)+.5,lz=Z-(b.z0+b.sz/2)+.5;return[it.x+lx*c+lz*sn,it.z-lx*sn+lz*c]};
+  for(const open of[1,0]){for(let Z=b.z0;Z<=b.z1;Z++)for(let X=b.x0;X<=b.x1;X++){if(open&&m.occ[vi(X,b.y1,Z)])continue;let top=-1;for(let Y=b.y1;Y>=b.y0;Y--)if(m.occ[vi(X,Y,Z)]){top=Y;break}if(top<0)continue;
+      const[wx,wz]=cell(X,Z);x0=Math.min(x0,wx-.5);x1=Math.max(x1,wx+.5);z0=Math.min(z0,wz-.5);z1=Math.max(z1,wz+.5);fl=Math.max(fl,top-b.y0+1+(it.y||0));any=1}
+    if(any)break}
+  return any?{x0,x1,z0,z1,fl,top:(it.y||0)+b.sy}:null}
 const nodeXYZ=i=>{const y=Math.floor(i/(NW*ND)),r=i%(NW*ND);return[r%NW,y,Math.floor(r/NW)]};
 /* the standable cell nearest to a point (voxel units) */
 function nearNode(px,py,pz){nav();const x0=Math.floor(px),z0=Math.floor(pz),y0=Math.round(py);let best=-1,bd=1e9;
@@ -1060,7 +1070,7 @@ function step(h,a,dt,night,now){
     if(a.st!=='bed'){const p=pathToSpot(a,h,N.spots.bed,false);if(p&&p.length){a.path=p;a.st='tobed'}else a.st='bed'}return}
   if(a.st==='bed'||a.st==='tobed'){a.st='idle';a.path=null;a.seg=null}
   a.t-=dt;
-  if(a.st==='tobath'){if(!a.path||follow(a,9*dt)||a.t<=0){const ok=!a.path;a.path=null;a.seg=null;if(ok){a.st='swim';a.t=8+Math.random()*8;sfx('drop')}else{a.st='idle';a.t=2}}return}
+  if(a.st==='tobath'){if(!a.path||follow(a,9*dt)||a.t<=0){const ok=!a.path;a.path=null;a.seg=null;if(ok){a.st='swim';a.bath=bathBox(a);a.t=8+Math.random()*8;sfx('drop')}else{a.st='idle';a.t=2}}return}
   if(a.st==='swim'){if(a.t<=0){a.st='idle';a.t=1+Math.random()*2;a.joy=2}return}
   if(a.st==='walk'||a.st==='tosit'){if(!a.path||follow(a,9*dt)||a.t<=0){const sat=a.st==='tosit'&&!a.path;a.path=null;a.seg=null;if(sat){a.st='sit';a.t=6+Math.random()*10}else{a.st='idle';a.t=2+Math.random()*4}}}
   else if(a.st==='sit'){if(a.t<=0){a.st='idle';a.t=1+Math.random()*2}}
@@ -1146,7 +1156,13 @@ function drawHouse(dt,night){if(!R3)return;const now=Date.now();hatchDue(now);
     {const m=o.mesh.material;if(m.transparent!==build){m.transparent=build;m.opacity=build?.2:1;m.alphaTest=build?.01:.5;m.depthWrite=!build;m.needsUpdate=true}}
     if(a.mx!=null){const s=a.mx*ca-a.my*sa;if(Math.abs(s)>.05)a.sdir=s<0?-1:1}
     const sp=habFr(h),x=a.x/PXU,z=a.y/PXU;o.mesh.scale.set(sp.w/PXU*K*(a.sdir||1),sp.h/PXU*K,1);/* swimming: half under the water line, bobbing gently */
-    const sink=a.st==='swim'?sp.h/PXU*K*.45+Math.sin(now/380+a.ph)*.12:0;o.mesh.position.set(x,a.h-sink,z);o.mesh.rotation.y=CAM.az;
+    /* swimming keeps the habitling inside its tub: the sprite always faces you, so its width reaches along the view's sideways
+       direction; it is kept within the tub's inside (shrunk to fit if the tub is narrower) and never sinks below the tub's floor */
+    let px=x,pz=z,py=a.h-(a.st==='swim'?sp.h/PXU*K*.45+Math.sin(now/380+a.ph)*.12:0);
+    if(a.st==='swim'&&a.bath){const B=a.bath,hw=sp.w/PXU*K/2,ex=Math.abs(ca)*hw+.05,ez=Math.abs(sa)*hw+.05,f=Math.min(1,(B.x1-B.x0)/(2*ex),(B.z1-B.z0)/(2*ez));
+      const fx=ex*f,fz=ez*f;px=B.x1-B.x0<=2*fx?(B.x0+B.x1)/2:clamp(x,B.x0+fx,B.x1-fx);pz=B.z1-B.z0<=2*fz?(B.z0+B.z1)/2:clamp(z,B.z0+fz,B.z1-fz);
+      py=Math.max(B.top-sp.h/PXU*K*.45,B.fl)+(Math.sin(now/380+a.ph)+1)*.08;if(f<1)o.mesh.scale.multiplyScalar(f)}
+    o.mesh.position.set(px,py,pz);o.mesh.rotation.y=CAM.az;
     const w=h.stage===0?7:Math.max(5,Math.round(sp.w*.6));o.sh.scale.setScalar(w/2/PXU*K);o.sh.position.set(x,a.h+FLAT_TOP+.03,z);o.sh.visible=!build&&a.st!=='swim';
     o.food.visible=a.eat>1.2;if(o.food.visible){o.food.scale.setScalar(K);o.food.position.set(x+ca*(a.sdir||1)*1.6*K,a.h+sp.h/PXU*.75*K,z-sa*(a.sdir||1)*1.6*K);o.food.rotation.y=CAM.az}}
   if(TAPM){TAPM.t-=dt;if(TAPM.t<=0){TAPM=null;R3.ring.visible=false}else{R3.ring.visible=true;R3.ring.position.set(TAPM.x/PXU,TAPM.h+.05,TAPM.y/PXU);R3.ring.scale.setScalar(((.7-TAPM.t)*14+2)/PXU);R3.ring.material.opacity=Math.min(1,TAPM.t*3)}}
