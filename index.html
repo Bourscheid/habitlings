@@ -956,7 +956,10 @@ function wallPoint(k,u,y){return k===0?[u,y,.02]:k===1?[ROOM.W-.02,y,u]:k===2?[u
 /* walls: the four sides of the room, with real openings where doors hang */
 function doorHoles(k){const out=[];for(const it of DEC().items){if(!it.wall||it.mt||it.wl!==k||!OPENS(it))continue;const b=boxOf(it);if(!b)continue;
     const len=wallLen(k),c=k<2?it.u:len-it.u,h0=clamp(c-b.sx/2,.02,len-.02),h1=clamp(c+b.sx/2,.02,len-.02),y0=it.y,y1=Math.min(ROOM.H-.02,it.y+b.sy);if(h1-h0>.1&&y1>y0)out.push([h0,h1,y0,y1])}
-  out.sort((a,b)=>a[0]-b[0]);const m=[];for(const h of out){const l=m[m.length-1];if(l&&h[0]<=l[1]){l[1]=Math.max(l[1],h[1]);l[2]=Math.min(l[2],h[2]);l[3]=Math.max(l[3],h[3])}else m.push(h.slice())}return m}
+  /* openings that overlap or touch become one; a window above a door keeps the wall between them */
+  const m=out.map(h=>h.slice());for(let i=0;i<m.length;i++)for(let j=i+1;j<m.length;j++){const A=m[i],B=m[j];
+    if(A[0]<=B[1]&&B[0]<=A[1]&&A[2]<=B[3]&&B[2]<=A[3]){A[0]=Math.min(A[0],B[0]);A[1]=Math.max(A[1],B[1]);A[2]=Math.min(A[2],B[2]);A[3]=Math.max(A[3],B[3]);m.splice(j,1);j=i}}
+  return m.sort((a,b)=>a[0]-b[0])}
 function wallGeo(k,holes){const T=THREE,len=wallLen(k),s=new T.Shape(),low=holes.filter(h=>h[2]<.05);
   s.moveTo(0,0);for(const[h0,h1,,y1]of low){s.lineTo(h0,0);s.lineTo(h0,y1);s.lineTo(h1,y1);s.lineTo(h1,0)}s.lineTo(len,0);s.lineTo(len,ROOM.H);s.lineTo(0,ROOM.H);s.lineTo(0,0);
   for(const[h0,h1,y0,y1]of holes){if(y0<.05)continue;const p=new T.Path();p.moveTo(h0,y0);p.lineTo(h0,y1);p.lineTo(h1,y1);p.lineTo(h1,y0);p.lineTo(h0,y0);s.holes.push(p)}
