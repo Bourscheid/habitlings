@@ -534,11 +534,14 @@ const newVox=()=>({occ:new Uint8Array(VN),tex:DIRS.map(()=>new Uint8Array(VN*16)
 const cloneSub=s=>new Map([...(s||new Map())].map(([k,v])=>[k,v.slice()]));
 const cloneVox=m=>({occ:m.occ.slice(),tex:m.tex.map(t=>t.slice()),sub:cloneSub(m.sub)});
 const QI=(a,b,c)=>a+4*(b+4*c),QN=VG*4;
-/* is the quarter cube at X,Y,Z (0..63) filled? A voxel that gets its first quarter starts unpainted. */
+/* is the quarter cube at X,Y,Z (0..63) filled? */
 function qOcc(m,X,Y,Z){if(X<0||Y<0||Z<0||X>=QN||Y>=QN||Z>=QN)return 0;const v=vi(X>>2,Y>>2,Z>>2);if(!m.occ[v])return 0;const s=m.sub&&m.sub.get(v);return s?s[QI(X&3,Y&3,Z&3)]:1}
-function qSet(m,X,Y,Z,on){if(X<0||Y<0||Z<0||X>=QN||Y>=QN||Z>=QN)return false;const v=vi(X>>2,Y>>2,Z>>2),i=QI(X&3,Y&3,Z&3),S=m.sub||(m.sub=new Map());let s=S.get(v);
-  if(on){if(!m.occ[v]){m.occ[v]=1;for(const t of m.tex)t.fill(0,v*16,v*16+16);s=new Uint8Array(64);s[i]=1;S.set(v,s);return true}if(!s||s[i])return false;s[i]=1;if(s.every(Boolean))S.delete(v);return true}
-  if(!m.occ[v])return false;if(!s){s=new Uint8Array(64).fill(1);S.set(v,s)}if(!s[i])return false;s[i]=0;if(!s.some(Boolean)){m.occ[v]=0;S.delete(v)}return true}
+/* Erasing forgets colour: an emptied voxel loses all its paint, and a face pixel with no quarter cube left behind it is cleared.
+   So whatever is drawn later in that spot starts unpainted (undo keeps a full copy, so it still brings the paint back). */
+function qSet(m,X,Y,Z,on){if(X<0||Y<0||Z<0||X>=QN||Y>=QN||Z>=QN)return false;const v=vi(X>>2,Y>>2,Z>>2),q=[X&3,Y&3,Z&3],i=QI(...q),S=m.sub||(m.sub=new Map());let s=S.get(v);
+  const wipe=()=>{for(const t of m.tex)t.fill(0,v*16,v*16+16)},bare=()=>{for(let d=0;d<6;d++){const[pu,pv]=qPix(d,q);if(!qCol(m,v,d,pu,pv))m.tex[d][v*16+pv*4+pu]=0}};
+  if(on){if(!m.occ[v]){m.occ[v]=1;wipe();s=new Uint8Array(64);s[i]=1;S.set(v,s);return true}if(!s||s[i])return false;bare();s[i]=1;if(s.every(Boolean))S.delete(v);return true}
+  if(!m.occ[v])return false;if(!s){s=new Uint8Array(64).fill(1);S.set(v,s)}if(!s[i])return false;s[i]=0;if(!s.some(Boolean)){m.occ[v]=0;S.delete(v);wipe()}else bare();return true}
 /* the face pixel (pu,pv) that the quarter cube (a,b,c) inside its voxel shows on side d */
 function qPix(d,q){const U=FU[d],V=FV[d],au=U[0]?0:U[1]?1:2,av=V[0]?0:V[1]?1:2;return[U[au]>0?q[au]:3-q[au],V[av]>0?q[av]:3-q[av]]}
 /* does pixel (pu,pv) of voxel v's side d have any quarter cube behind it? */
