@@ -2,7 +2,7 @@
 
 A pocket habit tracker where every habit is a little pixel creature living in your home.
 
-Hatch a habitling for each habit, set how often it needs feeding (per day, week or month), and feed it each time you do the habit. Keep up and it grows from Kid to Teen to Adult; fall behind and it gets sad and can shrink back.
+Hatch a habitling for each habit, set how often it needs feeding (per day, week or month), and feed it each time you do the habit. Keep up and it grows from Kid to Teen to Adult; fall behind and it can shrink back. It stays content while there's still time and only turns sad when the goal is at risk: when skipping today would leave no spare day to reach it (for a daily goal, no spare hour before midnight). For example, 3 times a week with nothing done turns sad on Thursday. Weeks run Monday to Sunday.
 
 ## Play
 

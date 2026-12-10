@@ -315,7 +315,7 @@ body.edit #toasts{top:calc(max(14px,env(safe-area-inset-top)) + 64px)}
   <div class="how" style="padding:0;background:none"><ul>
       <li>Each habitling is one habit. When you hatch it you set its hunger: how many feeds per day, week or month.</li>
       <li>Tap a habitling and feed it each time you do the habit. That is how you track it.</li>
-      <li>It looks sad when you fall behind pace for the current day, week or month, and happy once that period's feeds are done. In between it's content.</li>
+      <li>It stays content while there's still time, and looks sad only when the goal is at risk: when skipping today would leave no spare day to reach it (for a daily goal, no spare hour before midnight). It's happy once that period's feeds are done.</li>
       <li>A new habitling arrives as an egg and hatches into a Kid after 30 seconds. To grow (Kid → Teen → Adult) it needs a streak of fed periods: 7 days, 4 weeks or 3 months in a row.</li>
       <li>Miss a period and the streak breaks: it stops growing and drops back one stage (a Kid stays a Kid).</li>
       <li>Each real day is one year of age. Habitlings sleep from 21:00 to 7:00.</li>
@@ -787,7 +787,14 @@ async function connect(){
 function pStart(ts,per){const d=new Date(ts);if(per==='day')return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime();if(per==='week')return new Date(d.getFullYear(),d.getMonth(),d.getDate()-(d.getDay()+6)%7).getTime();return new Date(d.getFullYear(),d.getMonth(),1).getTime()}
 function pNext(s,per){const d=new Date(s);if(per==='day')return new Date(d.getFullYear(),d.getMonth(),d.getDate()+1).getTime();if(per==='week')return new Date(d.getFullYear(),d.getMonth(),d.getDate()+7).getTime();return new Date(d.getFullYear(),d.getMonth()+1,1).getTime()}
 const fedIn=(h,s,e)=>h.feeds.filter(t=>t>=s&&t<e).length;
-function paceInfo(h,now=Date.now()){const s=pStart(now,h.per),e=pNext(s,h.per),f=fedIn(h,s,e),exp=Math.round(h.count*(now-s)/(e-s));return{f,exp,mood:h.stage===0?'idle':f>=h.count?'happy':f<exp?'sad':'idle'}}
+/* Mood follows risk, not an even pace: a habitling is sad only when its goal is at risk this period.
+   A weekly or monthly goal can be fed at most once a day for this check (a daily goal once an hour), with one day (hour) to spare:
+   if it was fed today, it is sad only once the goal can no longer be reached; if not, it is sad when skipping today would leave
+   no spare day. So 3 times a week with nothing done turns sad on Thursday, and an every-day goal is content as soon as today is done. */
+function paceInfo(h,now=Date.now()){const s=pStart(now,h.per),e=pNext(s,h.per),f=fedIn(h,s,e),left=h.count-f,U=h.per==='day'?36e5:0;
+  const u0=U?Math.floor(now/U)*U:pStart(now,'day'),u1=U?u0+U:pNext(u0,'day');let after=0;for(let t=u1;t<e;t=U?t+U:pNext(t,'day'))after++;
+  const done=fedIn(h,u0,u1)>0,risk=left>0&&(done?left>after:left>=after);
+  return{f,left,after,risk,mood:h.stage===0?'idle':left<=0?'happy':risk?'sad':'idle'}}
 const moodOf=(h,now)=>paceInfo(h,now).mood;
 function evaluate(h,now=Date.now()){
   if(h.stage===0)return null;
@@ -1692,11 +1699,11 @@ function feed(h){
    Everyone else, most urgent first: feeds still needed per hour left, then the full ones, then eggs. Empty groups aren't shown. */
 const SOON={day:6*36e5,week:2*864e5,month:5*864e5};
 function planOf(h,now=Date.now()){const s=pStart(now,h.per),e=pNext(s,h.per),p=paceInfo(h,now),left=h.count-p.f,tl=e-now,egg=h.stage===0;
-  const g=egg||left<=0?'rest':h.streak>0&&tl<=SOON[h.per]?'risk':p.f<p.exp?'over':'rest';
+  const g=egg||left<=0?'rest':p.risk?'over':h.streak>0&&tl<=SOON[h.per]?'risk':'rest';
   return{h,p,g,tl,egg,full:left<=0,rate:egg||left<=0?-1:left/Math.max(tl,6e4)}}
 function renderPlanner(){const box=$('#pBody');if(!box)return;const now=Date.now(),all=S.habs.map(h=>planOf(h,now));
   if(!all.length){box.innerHTML='<p class="meta">No habitlings yet. Hatch one from the menu.</p>';return}
-  const by=(a,b)=>(a.egg-b.egg)||(a.full-b.full)||(b.rate-a.rate),grp=[['over','Overdue',(a,b)=>(b.p.exp-b.p.f)-(a.p.exp-a.p.f)||by(a,b)],['risk','About to lose streak',(a,b)=>a.tl-b.tl],['rest','Others',by]];
+  const by=(a,b)=>(a.egg-b.egg)||(a.full-b.full)||(b.rate-a.rate),grp=[['over','At risk',(a,b)=>(a.p.after-a.p.left)-(b.p.after-b.p.left)||by(a,b)],['risk','About to lose streak',(a,b)=>a.tl-b.tl],['rest','Others',by]];
   const card=o=>{const h=o.h;return`<div class="pc"><canvas data-hid="${esc(h.id)}" aria-hidden="true"></canvas><div class="pt"><b>${esc(h.purpose||h.name)}</b><div class="pm"><span>${o.egg?'Hatching soon':`${o.p.f}/${h.count} ${PERW[h.per]}`}</span>${h.streak>0?`<span>${h.streak} streak</span>`:''}</div></div><button class="b${o.full||o.egg?'':' y'}" data-act="feed" data-id="${esc(h.id)}"${o.egg?' disabled':''} aria-label="Feed ${esc(h.name)}">Feed</button></div>`};
   box.innerHTML=grp.map(([k,l,sort])=>{const list=all.filter(o=>o.g===k).sort(sort);if(!list.length)return'';
     const only=list.length===all.length&&k==='rest';return`<section>${only?'':`<h3>${l}</h3>`}${list.map(card).join('')}</section>`}).join('');
