@@ -17,7 +17,7 @@ On a phone, use the browser's Add to Home Screen to install it as an app (`manif
 ## Features
 
 - Hatch wizard: name, habit, hunger, look and colour
-- Habitling colours: each new habitling gets the next unused colour from a set of 12, and you can change it in the wizard. The starter look is grey, and grey looks are tinted with the habitling's colour; looks with their own colours keep them
+- Habitling colours: each new habitling gets the next unused colour from a set of 12, used for its squares in Year in pixels; you can change it in the wizard. The colour doesn't change the habitling's look, which keeps its own colours and is changed in the look editor
 - Year in pixels (menu): one square per day, months across, built from every feed. Each habitling keeps a permanent feed track. With no habitling picked, a day is split into a stripe per habitling fed that day; tap a habitling on the right to show only its feeds. Goals done several times a day are fully coloured only when every feed that day was done, and fade the fewer feeds there were; weekly and monthly goals colour any day with a feed
 - 3D house with high ceilings that you can turn and zoom. Edit house has two views:
   - Furniture: drag pieces around the floor or along the walls, turn them, add them by room (Bedroom, Living room, Bathroom, Kitchen, and Decoration for plants, pictures, rugs, lamps and mats)
