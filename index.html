@@ -1204,7 +1204,7 @@ const BODY=new WeakMap();function bodyOf(cv){let o=BODY.get(cv);if(o)return o;co
    Every surface of the house is shaded by the way it faces (tops brightest, undersides darkest) and darkens where it meets the floor,
    a wall or a piece next to it (a height picture of the room seen from above, redrawn only when the house changes).
    Sun by day and moon by night (7:00–21:00 and 21:00–7:00) light the room only through the openings of windows in the room walls,
-   as if the room had a roof: a surface is lit when the line from it to the sun passes through an opening and the depth picture taken
+   and through the whole side of a wall hidden from the camera (it doesn't exist for light), as if the room had a roof: a surface is lit when the line from it to the sun passes through an opening and the depth picture taken
    from the sun shows nothing in the way (furniture, partitions, the window's own frame and bars, and habitlings, which are drawn into
    a second picture every frame as they move). Windows facing the light send visible shafts into the room, with dust drifting in them.
    After dusk, lamps (pieces named lamp, light, candle or lantern) light the room around them, with their own shadows. */
@@ -1303,7 +1303,10 @@ function skyFrame(sn){const T=THREE,R=R3;if(!R.skyBg){const m=new T.ShaderMateri
   u.uTop.value.set(...sn.top);u.uHor.value.set(...sn.sky);u.uL.value.set(...sn.L);u.uM.value.set(...sn.M);u.uC.value.set(...sn.C);u.uK.value=sn.k;u.uLin.value=postInit()?1:0}
 
 /* the openings of windows in the room walls, in world space: corner O, along-the-wall U, up V */
-function sunWindows(){const out=[];for(const it of DEC().items){if(!it.wall||it.mt||it.cat!=='windows'||out.length>=SUN_MAX)continue;const b=boxOf(it);if(!b)continue;const k=it.wl,a=it.u-b.sx/2;
+/* a room wall hidden from the camera doesn't exist for light: its whole side is one opening (no shaft drawn), and windows on it are left out */
+function sunWindows(){const out=[],H=ROOM.H+1;for(let k=0;k<4;k++)if(!wallShown(k)){const L=(k%2?ROOM.D:ROOM.W)+2;
+    out.push({k,open:1,O:k%2?[k===1?ROOM.W:0,-1,-1]:[-1,-1,k===0?0:ROOM.D],U:k%2?[0,0,L]:[L,0,0],V:[0,H+1,0]})}
+  for(const it of DEC().items){if(!it.wall||it.mt||it.cat!=='windows'||!wallShown(it.wl)||out.length>=SUN_MAX)continue;const b=boxOf(it);if(!b)continue;const k=it.wl,a=it.u-b.sx/2;
   out.push({k,it,O:k%2?[k===1?ROOM.W:0,it.y,a]:[a,it.y,k===0?0:ROOM.D],U:k%2?[0,0,b.sx]:[b.sx,0,0],V:[0,b.sy,0]})}return out}
 /* draw the scene into a depth picture with each surface's own see-through pixels, so empty window panes let light pass */
 function depthDraw(cam,rt,skip,force){const R=R3,T=THREE,saved=[];
@@ -1318,6 +1321,10 @@ function distMat(m){const T=THREE,R=R3;R.lm=R.lm||new Map();let d=R.lm.get(m);co
     vertexShader:'uniform mat3 uMT;varying vec3 vP;varying vec2 vU;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vU=(uMT*vec3(uv,1.)).xy;gl_Position=projectionMatrix*viewMatrix*w;}',
     fragmentShader:'uniform sampler2D map;uniform int uHas;uniform vec3 uLp;varying vec3 vP;varying vec2 vU;void main(){if(uHas==1&&texture2D(map,vU).a<.5)discard;gl_FragColor=vec4(length(vP-uLp));}'});R.lm.set(m,d)}
   if(map){map.updateMatrix();d.uniforms.uMT.value.copy(map.matrix);d.uniforms.map.value=map}return d}
+/* what light passes through: hidden room walls, their skirting and the pieces hung on them */
+function hiddenSet(){const R=R3,s=new Set();R.walls.forEach((w,k)=>{if(!wallShown(k)){s.add(w);if(R.skirt[k])s.add(R.skirt[k])}});
+  for(const it of DEC().items)if(it.wall&&!it.mt&&!wallShown(it.wl)){const o=R.items.get(it.id);if(o)s.add(o.g)}return s}
+const wallsKey=()=>[0,1,2,3].map(k=>wallShown(k)?1:0).join('');
 const isLamp=it=>!it.wall&&/lamp|light|candle|lantern|sconce/i.test(it.name||'');
 function prismGeo(w,E){const T=THREE,A=[0,1,2].map(i=>[w.O[i],w.O[i]+w.U[i],w.O[i]+w.U[i]+w.V[i],w.O[i]+w.V[i]]),P=[0,1,2,3].map(k=>[A[0][k],A[1][k],A[2][k]]),Q=P.map(p=>p.map((v,i)=>v+E[i])),C=[...P,...Q];
   const ctr=[0,1,2].map(i=>C.reduce((s,p)=>s+p[i],0)/8),F=[[0,1,2,3],[7,6,5,4],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]],pos=[],pl=[];
@@ -1331,7 +1338,7 @@ function texPx(map,uv){const im=map.image;if(!im||!im.width)return[1,1,1];let c=
   return[c.d[i]/255,c.d[i+1]/255,c.d[i+2]/255,c.d[i+3]/255]}
 const TEXPX=new WeakMap(),lin=v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);
 function bounceVPL(W,Ld,Lc,K,isHab){const T=THREE,R=R3,out=[];LU.uNB.value=0;if(K<=0||!W.length)return;
-  const objs=[];R.sc.traverse(o=>{if(!o.isMesh||o.userData.noShadow||isHab(o))return;const m=o.material;if(!m||m.isShaderMaterial||(m.transparent&&!m.map))return;const it=o.userData.it;if(it&&it.cat==='windows')return;objs.push(o)});
+  const hid=hiddenSet(),objs=[];R.sc.traverse(o=>{if(!o.isMesh||o.userData.noShadow||isHab(o))return;for(let x=o;x;x=x.parent)if(hid.has(x))return;const m=o.material;if(!m||m.isShaderMaterial||(m.transparent&&!m.map))return;const it=o.userData.it;if(it&&it.cat==='windows')return;objs.push(o)});
   R.sc.updateMatrixWorld();const dir=new T.Vector3(-Ld[0],-Ld[1],-Ld[2]).normalize(),rc=new T.Raycaster(),G=4,nm=new T.Matrix3();
   for(const w of W){const Nw=[[0,0,1],[-1,0,0],[0,0,-1],[1,0,0]][w.k];if(dir.x*Nw[0]+dir.y*Nw[1]+dir.z*Nw[2]<=.02)continue;const A=Math.hypot(...w.U)*Math.hypot(...w.V);
     for(let i=0;i<G;i++)for(let j=0;j<G;j++){const a=(i+.5)/G,b=(j+.5)/G,st=new T.Vector3(...[0,1,2].map(k=>w.O[k]+w.U[k]*a+w.V[k]*b)).addScaledVector(dir,.6);rc.set(st,dir);rc.far=80;
@@ -1397,40 +1404,41 @@ function sunFrame(dt,now){const T=THREE,R=R3,sn=sunAt();if(!R.sunV){R.sunV=1;
   if(R.hm.key!==hk){R.hm.key=hk;const c=R.hm.cam;c.position.set(ROOM.W/2,ROOM.H+6,ROOM.D/2);c.up.set(0,0,-1);c.lookAt(ROOM.W/2,0,ROOM.D/2);c.updateMatrixWorld();c.updateProjectionMatrix();
     LU.uHM.value.multiplyMatrices(c.projectionMatrix,c.matrixWorldInverse);LU.uHy.value.set(ROOM.H+6,c.near,c.far);depthDraw(c,R.hm.rt,isHab,true)}
   /* the depth picture from the sun or moon: only when the house or the light moved; habitlings every frame */
-  const S=R.sunS,cam=S.cam,key=hk+'|'+Ld.map(v=>v.toFixed(3)).join();
+  const S=R.sunS,cam=S.cam,key=hk+'|'+wallsKey()+'|'+Ld.map(v=>v.toFixed(3)).join();
   if(K>0&&S.key!==key){S.key=key;const c=[ROOM.W/2,ROOM.H/2,ROOM.D/2];cam.position.set(c[0]+Ld[0]*120,c[1]+Ld[1]*120,c[2]+Ld[2]*120);cam.up.set(0,1,0);if(Math.abs(Ld[1])>.99)cam.up.set(0,0,1);cam.lookAt(...c);cam.updateMatrixWorld();cam.updateProjectionMatrix();
     LU.uSM.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
     /* a window casts its frame and bars once, from its middle plane, not twice from its front and back faces */
     const flat=[];for(const o of R.items.values()){const it=o.mesh&&o.mesh.userData.it;if(it&&it.cat==='windows'){flat.push(o.g);o.g.scale.z=.02}}
-    depthDraw(cam,S.rt,isHab,true);for(const g of flat)g.scale.z=1}
+    const hid=hiddenSet();depthDraw(cam,S.rt,o=>isHab(o)||hid.has(o),true);for(const g of flat)g.scale.z=1}
   if(R.bnc.key!==key+'|'+K.toFixed(2)){R.bnc.key=key+'|'+K.toFixed(2);bounceVPL(W,Ld,Lc,K,isHab)}
   if(K>0){const hm=[...R.habs.values()].filter(h=>h.mesh.visible),q=hm.map(h=>h.mesh.quaternion.clone());hm.forEach(h=>h.mesh.quaternion.copy(cam.quaternion));
     depthDraw(cam,S.rt2,o=>!hm.some(h=>h.mesh===o),false);hm.forEach((h,i)=>h.mesh.quaternion.copy(q[i]))}
   /* lamps: on after dusk, each with a shadow picture all around it, redrawn when the house changes */
-  const lampOn=Math.pow(1-sn.k,2)*1.7;LU.uLK.value=lampOn;const lk=hk+'|'+(lampOn>0);
+  const lampOn=Math.pow(1-sn.k,2)*1.7;LU.uLK.value=lampOn;const lk=hk+'|'+wallsKey()+'|'+(lampOn>0);
   if(R.lamps.key!==lk){R.lamps.key=lk;R.lamps.list=[];
     if(lampOn>0)for(const it of DEC().items){if(!isLamp(it)||R.lamps.list.length>=LAMP_MAX)continue;const o=R.items.get(it.id);if(!o)continue;const bb=new T.Box3().setFromObject(o.g);if(bb.isEmpty())continue;
       const p=bb.getCenter(V3());p.y=bb.max.y-Math.min(1.2,(bb.max.y-bb.min.y)*.3);R.lamps.list.push({p,g:o.g})}
     const cc=R.r.getClearColor(new T.Color()),ca=R.r.getClearAlpha();R.r.setClearColor(new T.Color(1e4,1e4,1e4),1);
-    R.lamps.list.forEach((l,i)=>{LU.uLP.value[i].copy(l.p);R.lampP.value.copy(l.p);const{cam:cc6,rt}=R.lamps.rts[i];cc6.position.copy(l.p);cc6.updateMatrixWorld();
+    const hidL=hiddenSet();R.lamps.list.forEach((l,i)=>{LU.uLP.value[i].copy(l.p);R.lampP.value.copy(l.p);const{cam:cc6,rt}=R.lamps.rts[i];cc6.position.copy(l.p);cc6.updateMatrixWorld();
       const saved=[];R.sc.traverse(o=>{if(o===R.sc)return;let inL=false;for(let x=o;x;x=x.parent)if(x===l.g)inL=true;
-        const sk=inL||o.userData.noShadow||o.isPoints||o.isSprite||o.isLine||o.isLineSegments||isHab(o)||(o.isMesh&&o.material&&o.material.transparent&&!o.material.map);
+        const sk=inL||hidL.has(o)||o.userData.noShadow||o.isPoints||o.isSprite||o.isLine||o.isLineSegments||isHab(o)||(o.isMesh&&o.material&&o.material.transparent&&!o.material.map);
         saved.push([o,o.visible,o.material]);if(sk){o.visible=false;return}if(o.isGroup||(o.parent===R.sc&&o.isMesh))o.visible=true;if(o.isMesh)o.material=distMat(o.material)});
       cc6.update(R.r,R.sc);for(const[o,v,m]of saved){o.visible=v;if(m)o.material=m}});
     R.r.setClearColor(cc,ca);LU.uNL.value=R.lamps.list.length}
   R.lamps.halo.forEach((h,i)=>{const l=R.lamps.list[i];h.visible=!!l&&lampOn>0;if(l){h.position.copy(l.p);h.material.opacity=Math.min(.75,lampOn*.6)}});
   /* shafts from the windows that face the light */
-  while(R.shafts.length<W.length){const m=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,blending:T.AdditiveBlending,
+  const WS=W.filter(w=>!w.open);
+  while(R.shafts.length<WS.length){const m=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,blending:T.AdditiveBlending,
       uniforms:Object.assign({uI:{value:R.shafts.length},uPl:{value:[]},uF:{value:V3()},uRes:{value:new T.Vector2()},uVD:{value:null},uVM:{value:new T.Matrix4()},uSpan:{value:1},uDens:{value:.05}},LU),
       vertexShader:'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:LIT_PARS+SHAFT_FS.replace(/\$\{ROOM\.(W|D|H)\}/g,(m,k)=>ROOM[k])}));
     m.frustumCulled=false;m.renderOrder=1e6;m.userData={noSun:1,noShadow:1};R.sc.add(m);R.shafts.push(m)}
-  const showSh=K>0&&W.length>0;R.shafts.forEach((m,i)=>m.visible=showSh&&i<W.length);
+  const showSh=K>0&&WS.length>0;R.shafts.forEach((m,i)=>m.visible=showSh&&i<WS.length);
   if(showSh){const sz=R.r.getDrawingBufferSize(new T.Vector2());if(!R.vd||R.vd.width!==sz.x||R.vd.height!==sz.y){if(R.vd)R.vd.dispose();R.vd=new T.WebGLRenderTarget(sz.x,sz.y);R.vd.depthTexture=new T.DepthTexture(sz.x,sz.y)}
     R.cam.updateMatrixWorld();depthDraw(R.cam,R.vd,()=>false,false);const F=R.cam.getWorldDirection(V3()),VM=new T.Matrix4().multiplyMatrices(R.cam.projectionMatrix,R.cam.matrixWorldInverse),E=Ld.map(v=>-v*40);
-    W.forEach((w,i)=>{const m=R.shafts[i],u=m.material.uniforms,{g,pl}=prismGeo(w,E);m.geometry.dispose();m.geometry=g;u.uPl.value=pl;u.uF.value.copy(F);u.uRes.value.copy(sz);u.uVD.value=R.vd.depthTexture;u.uVM.value.copy(VM);u.uSpan.value=R.cam.far-R.cam.near;u.uDens.value=day?.34:.4})}
+    WS.forEach((w,i)=>{const m=R.shafts[i],u=m.material.uniforms,{g,pl}=prismGeo(w,E);u.uI.value=W.indexOf(w);m.geometry.dispose();m.geometry=g;u.uPl.value=pl;u.uF.value.copy(F);u.uRes.value.copy(sz);u.uVD.value=R.vd.depthTexture;u.uVM.value.copy(VM);u.uSpan.value=R.cam.far-R.cam.near;u.uDens.value=day?.34:.4})}
   /* dust in the beams */
   const P=R.dust.geometry.attributes.position,Cc=R.dust.geometry.attributes.color,L=Ld;R.dust.visible=showSh;
-  if(R.dust.visible)R.dustP.forEach((q,i)=>{const w=W[i%W.length];q.a=(q.a+q.va*dt+1)%1;q.b=(q.b+q.vb*dt+1)%1;q.t=(q.t+q.vt*dt+1)%1;
+  if(R.dust.visible)R.dustP.forEach((q,i)=>{const w=WS[i%WS.length];q.a=(q.a+q.va*dt+1)%1;q.b=(q.b+q.vb*dt+1)%1;q.t=(q.t+q.vt*dt+1)%1;
     const base=[0,1,2].map(a=>w.O[a]+w.U[a]*q.a+w.V[a]*q.b),tmax=Math.min(L[1]>.02?base[1]/L[1]:14,14),tt=q.t*tmax;
     const X=base[0]-L[0]*tt,Y=base[1]-L[1]*tt,Z=base[2]-L[2]*tt;P.setXYZ(i,X,Y,Z);const f=(X>0&&X<ROOM.W&&Z>0&&Z<ROOM.D&&Y>0&&Y<ROOM.H?Math.min(1,K*1.6):0)*(.35+.35*Math.sin(now/700+q.ph))*Math.min(1,q.t*6,(1-q.t)*6);Cc.setXYZ(i,Lc[0]*f,Lc[1]*f,Lc[2]*f)});
   P.needsUpdate=true;Cc.needsUpdate=true}
