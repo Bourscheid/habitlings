@@ -1204,7 +1204,7 @@ const BODY=new WeakMap();function bodyOf(cv){let o=BODY.get(cv);if(o)return o;co
    Every surface of the house is shaded by the way it faces (tops brightest, undersides darkest) and darkens where it meets the floor,
    a wall or a piece next to it (a height picture of the room seen from above, redrawn only when the house changes).
    Sun by day and moon by night (7:00–21:00 and 21:00–7:00) light the room only through the openings of windows in the room walls,
-   and through the whole side of a wall hidden from the camera (it doesn't exist for light), as if the room had a roof: a surface is lit when the line from it to the sun passes through an opening and the depth picture taken
+   as if the room had a roof (walls hidden from the camera still keep this light out, but don't bounce it or shadow lamps): a surface is lit when the line from it to the sun passes through an opening and the depth picture taken
    from the sun shows nothing in the way (furniture, partitions, the window's own frame and bars, and habitlings, which are drawn into
    a second picture every frame as they move). Windows facing the light send visible shafts into the room, with dust drifting in them.
    After dusk, lamps (pieces named lamp, light, candle or lantern) light the room around them, with their own shadows. */
@@ -1303,10 +1303,7 @@ function skyFrame(sn){const T=THREE,R=R3;if(!R.skyBg){const m=new T.ShaderMateri
   u.uTop.value.set(...sn.top);u.uHor.value.set(...sn.sky);u.uL.value.set(...sn.L);u.uM.value.set(...sn.M);u.uC.value.set(...sn.C);u.uK.value=sn.k;u.uLin.value=postInit()?1:0}
 
 /* the openings of windows in the room walls, in world space: corner O, along-the-wall U, up V */
-/* a room wall hidden from the camera doesn't exist for light: its whole side is one opening (no shaft drawn), and windows on it are left out */
-function sunWindows(){const out=[],H=ROOM.H+1;for(let k=0;k<4;k++)if(!wallShown(k)){const L=(k%2?ROOM.D:ROOM.W)+2;
-    out.push({k,open:1,O:k%2?[k===1?ROOM.W:0,-1,-1]:[-1,-1,k===0?0:ROOM.D],U:k%2?[0,0,L]:[L,0,0],V:[0,H+1,0]})}
-  for(const it of DEC().items){if(!it.wall||it.mt||it.cat!=='windows'||!wallShown(it.wl)||out.length>=SUN_MAX)continue;const b=boxOf(it);if(!b)continue;const k=it.wl,a=it.u-b.sx/2;
+function sunWindows(){const out=[];for(const it of DEC().items){if(!it.wall||it.mt||it.cat!=='windows'||out.length>=SUN_MAX)continue;const b=boxOf(it);if(!b)continue;const k=it.wl,a=it.u-b.sx/2;
   out.push({k,it,O:k%2?[k===1?ROOM.W:0,it.y,a]:[a,it.y,k===0?0:ROOM.D],U:k%2?[0,0,b.sx]:[b.sx,0,0],V:[0,b.sy,0]})}return out}
 /* draw the scene into a depth picture with each surface's own see-through pixels, so empty window panes let light pass */
 function depthDraw(cam,rt,skip,force){const R=R3,T=THREE,saved=[];
@@ -1321,7 +1318,7 @@ function distMat(m){const T=THREE,R=R3;R.lm=R.lm||new Map();let d=R.lm.get(m);co
     vertexShader:'uniform mat3 uMT;varying vec3 vP;varying vec2 vU;void main(){vec4 w=modelMatrix*vec4(position,1.);vP=w.xyz;vU=(uMT*vec3(uv,1.)).xy;gl_Position=projectionMatrix*viewMatrix*w;}',
     fragmentShader:'uniform sampler2D map;uniform int uHas;uniform vec3 uLp;varying vec3 vP;varying vec2 vU;void main(){if(uHas==1&&texture2D(map,vU).a<.5)discard;gl_FragColor=vec4(length(vP-uLp));}'});R.lm.set(m,d)}
   if(map){map.updateMatrix();d.uniforms.uMT.value.copy(map.matrix);d.uniforms.map.value=map}return d}
-/* what light passes through: hidden room walls, their skirting and the pieces hung on them */
+/* hidden room walls, their skirting and the pieces hung on them: they still keep the sun and moon out, but light inside the room (bounce, lamps) passes through them */
 function hiddenSet(){const R=R3,s=new Set();R.walls.forEach((w,k)=>{if(!wallShown(k)){s.add(w);if(R.skirt[k])s.add(R.skirt[k])}});
   for(const it of DEC().items)if(it.wall&&!it.mt&&!wallShown(it.wl)){const o=R.items.get(it.id);if(o)s.add(o.g)}return s}
 const wallsKey=()=>[0,1,2,3].map(k=>wallShown(k)?1:0).join('');
@@ -1409,7 +1406,7 @@ function sunFrame(dt,now){const T=THREE,R=R3,sn=sunAt();if(!R.sunV){R.sunV=1;
     LU.uSM.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
     /* a window casts its frame and bars once, from its middle plane, not twice from its front and back faces */
     const flat=[];for(const o of R.items.values()){const it=o.mesh&&o.mesh.userData.it;if(it&&it.cat==='windows'){flat.push(o.g);o.g.scale.z=.02}}
-    const hid=hiddenSet();depthDraw(cam,S.rt,o=>isHab(o)||hid.has(o),true);for(const g of flat)g.scale.z=1}
+    depthDraw(cam,S.rt,isHab,true);for(const g of flat)g.scale.z=1}
   if(R.bnc.key!==key+'|'+K.toFixed(2)){R.bnc.key=key+'|'+K.toFixed(2);bounceVPL(W,Ld,Lc,K,isHab)}
   if(K>0){const hm=[...R.habs.values()].filter(h=>h.mesh.visible),q=hm.map(h=>h.mesh.quaternion.clone());hm.forEach(h=>h.mesh.quaternion.copy(cam.quaternion));
     depthDraw(cam,S.rt2,o=>!hm.some(h=>h.mesh===o),false);hm.forEach((h,i)=>h.mesh.quaternion.copy(q[i]))}
@@ -1427,7 +1424,7 @@ function sunFrame(dt,now){const T=THREE,R=R3,sn=sunAt();if(!R.sunV){R.sunV=1;
     R.r.setClearColor(cc,ca);LU.uNL.value=R.lamps.list.length}
   R.lamps.halo.forEach((h,i)=>{const l=R.lamps.list[i];h.visible=!!l&&lampOn>0;if(l){h.position.copy(l.p);h.material.opacity=Math.min(.75,lampOn*.6)}});
   /* shafts from the windows that face the light */
-  const WS=W.filter(w=>!w.open);
+  const WS=W;
   while(R.shafts.length<WS.length){const m=new T.Mesh(new T.BufferGeometry(),new T.ShaderMaterial({transparent:true,depthTest:false,depthWrite:false,blending:T.AdditiveBlending,
       uniforms:Object.assign({uI:{value:R.shafts.length},uPl:{value:[]},uF:{value:V3()},uRes:{value:new T.Vector2()},uVD:{value:null},uVM:{value:new T.Matrix4()},uSpan:{value:1},uDens:{value:.05}},LU),
       vertexShader:'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:LIT_PARS+SHAFT_FS.replace(/\$\{ROOM\.(W|D|H)\}/g,(m,k)=>ROOM[k])}));
